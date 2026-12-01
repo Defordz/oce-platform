@@ -1,7 +1,10 @@
 // src/fiche.js
 // Fiches de synthèse : contrôles sans modèle (gratuits, stables), exécutés dans le navigateur.
 //
-//  1. Modèle de fiche : rubriques du tableau, et avis qui clôt l'appréciation du rapporteur.
+//  1. Modèle de fiche : rubriques du tableau ; en procédure accélérée-simplifiée (demande
+//     mentionnée en tête de fiche), avis qui clôt l'appréciation du rapporteur ; objet
+//     recopié du titre du communiqué. En procédure normale, l'appréciation ne se termine
+//     pas par un avis sur la procédure : rien n'est attendu.
 //  2. En-tête : numéro d'enregistrement (« 159/OCE/26 »), date d'enregistrement
 //     (« 06 / août / 2026 ») et concordance avec la date de la lettre de notification.
 //  3. Lignes « combinée », « cumulée » ou « total » d'un tableau : somme des lignes de même unité.
@@ -122,21 +125,29 @@ function controleModele({ principal, entete }) {
   const ent = lignes.filter(l => /entreprises concernees/.test(l.libelle)).map(l => sansAccents(l.cellules.slice(1).flatMap(parasDe).join(' ')));
   if (principal.length && ent.length && !ent.some(t => /acquereur/.test(t))) avert.push({ kind: 'fiche', message: "La présentation de l'acquéreur n'a pas été trouvée dans « Les entreprises concernées »." });
   if (principal.length && ent.length && !ent.some(t => /\bcible\b/.test(t))) avert.push({ kind: 'fiche', message: "La présentation de la cible n'a pas été trouvée dans « Les entreprises concernées »." });
-  // L'appréciation se clôt par l'avis du rapporteur sur la procédure.
+  // Procédure accélérée-simplifiée demandée (mention en tête de fiche) : l'appréciation se clôt
+  // par l'avis du rapporteur sur cette demande. Procédure normale : pas d'avis attendu.
   const appr = lignes.find(l => /^appreciation preliminaire/.test(l.libelle));
-  if (appr) {
+  if (appr && procedureDe(entete) === 'acceleree') {
     const paras = appr.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean);
     const avis = paras.some(p => /^avis\b/i.test(p) || /\bavis (?:favorable|défavorable|réservé)/i.test(p));
-    const demande = entete.some(p => /procédure accélérée/i.test(p));
     if (paras.length && !avis) obs.push({
       categorie: 'conclusion', gravite: 'a_verifier', source: 'regle', extrait: paras[paras.length - 1].slice(0, 200), extrait_lie: '',
-      observation: demande
-        ? "L'appréciation ne se termine pas par l'avis du rapporteur sur la procédure accélérée demandée (par exemple « Avis favorable pour la procédure accélérée »)."
-        : "L'appréciation ne se termine pas par l'avis du rapporteur (par exemple « Avis favorable pour la procédure accélérée »).",
+      observation: "L'appréciation ne se termine pas par l'avis du rapporteur sur la procédure accélérée demandée (par exemple « Avis favorable pour la procédure accélérée »).",
     });
   }
+  // Objet de l'opération recopié du titre du communiqué.
+  const objet = lignes.find(l => /^objet de l.operation/.test(l.libelle));
+  const texteObjet = objet ? objet.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean)[0] || '' : '';
+  if (/^Communiqué du Conseil/i.test(texteObjet)) obs.push({
+    categorie: 'contradiction', gravite: 'a_verifier', source: 'regle', extrait: texteObjet.slice(0, 120), extrait_lie: '',
+    observation: "L'objet de l'opération reprend le titre du communiqué (« Communiqué du Conseil… relatif au projet… ») : il décrit d'ordinaire l'opération elle-même (« La prise par la société … du contrôle … de la société … »).",
+  });
   return { obs, avert };
 }
+
+// Procédure : accélérée-simplifiée si la demande figure en tête de fiche, normale sinon.
+export const procedureDe = entete => (entete.some(p => /procédure accélérée/i.test(p)) ? 'acceleree' : 'normale');
 
 // --- 2. En-tête ---
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -383,5 +394,5 @@ export function controlesFiche({ documentXml, stylesXml = null, themeXml = null 
   ];
   const corrections = [...entete.corr, ...controlePourcentages(f)];
   const avertissements = [...modele.avert, ...controleFormats(f), ...controlePolices({ ...f, stylesXml, themeXml })];
-  return { observations, corrections, avertissements, texte: f.paragraphes.join('\n') };
+  return { observations, corrections, avertissements, procedure: procedureDe(f.entete), texte: f.paragraphes.join('\n') };
 }

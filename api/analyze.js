@@ -189,14 +189,14 @@ CE QUE TU NE TOUCHES PAS :
 - préposition et article (« prise de contrôle », « pour les besoins de ») ;
 - majuscules accentuées (« l'Économie ») et ponctuation des incises.
 Une contradiction ou une incohérence entre passages n'est pas de ton ressort ici : une autre relecture s'en charge.`;
-  const structureFiche = `CE QUE TU CORRIGES : une FICHE DE SYNTHÈSE d'une opération de concentration économique, rédigée en français par le rapporteur : un en-tête (rapporteur, numéro et date d'enregistrement, demande de procédure), puis un tableau (objet et nature de l'opération, entreprises concernées : acquéreur et cible, marchés concernés, parts de marché, appréciation préliminaire du rapporteur). Corrige UNIQUEMENT la langue :
+  const structureFiche = `CE QUE TU CORRIGES : une FICHE DE SYNTHÈSE d'une opération de concentration économique, rédigée en français par le ou les rapporteurs : un en-tête (rapporteur(s), numéro et date d'enregistrement, et, en procédure accélérée-simplifiée, la mention de la demande), puis un tableau (objet et nature de l'opération, entreprises concernées : acquéreur, actionnaire ou associé historique en cas de contrôle conjoint, et cible, marchés concernés, parts de marché, appréciation préliminaire du ou des rapporteurs). Corrige UNIQUEMENT la langue :
 - orthographe, lettres manquantes ou en trop, mots collés ou coupés, accents (y compris sur les majuscules : « RÉSUMÉ ») ;
 - grammaire : accords (genre, nombre, participes), conjugaison, prépositions, articles ;
 - syntaxe : mot manquant ou répété, phrase incomplète ou bancale (corrige le minimum pour la rendre correcte ; si le mot manquant n'est pas évident, laisse la phrase : une autre relecture la signale) ;
 - ponctuation et typographie (espaces, majuscules, guillemets, parenthèses).
 CE QUE TU NE TOUCHES PAS :
 - le raisonnement, le style et le vocabulaire technique : ne reformule jamais une phrase correcte, et ne supprime aucun mot sauf un mot répété ou parasite (« marché de produits », « marché géographique », « contrôle exclusif », « closing », « rollover » sont des termes d'usage) ;
-- les intitulés des rubriques du tableau, le numéro et la date d'enregistrement, et l'écriture des pourcentages : ils sont contrôlés automatiquement par ailleurs ;
+- les libellés de l'en-tête (« Nom (s)/Prénom(s) du (es) rapporteur (e/s) », « Numéro d'enregistrement », « Date d'enregistrement ») et les intitulés des rubriques du tableau (« Part de marché » ou « Parts de marché », « du Rapporteur » ou « des Rapporteurs ») ; le numéro et la date d'enregistrement, en chiffres ou en arabe (« 011/ع.ت.إ/2026 ») ; l'écriture des pourcentages : ils sont contrôlés automatiquement par ailleurs ;
 - les chiffres, montants, pourcentages, taux de change, dates, dénominations sociales (même en majuscules), noms de personnes, intitulés de marchés ;
 - les listes de filiales et de sociétés de portefeuille : seulement leur orthographe et leur ponctuation ;
 - les espaces de mise en page (suite d'espaces, espaces en fin de ligne) et les références en arabe (« 089/ع.ت.إ/2026 »).

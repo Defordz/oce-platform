@@ -159,3 +159,17 @@ test('fiches : relecture de cohérence propre (consignes, outil, catégories)', 
   assert.equal(res.body.observations.length, 1);
   assert.equal(res.body.observations[0].localise, true);
 });
+
+test('procédure normale : pas d\'avis attendu ; objet recopié du titre du communiqué signalé', () => {
+  // En-tête d'une fiche en procédure normale : deux rapporteurs, numéro en arabe, pas de demande.
+  const entete = ['Fiche de synthèse de l’opération de concentration économique', 'Nom (s)/Prénom(s) du (es) rapporteur (e/s) : Monsieur A et Monsieur B',
+    'Numéro d’enregistrement : 011/ع.ت.إ/2026', 'Date d’enregistrement : 28 janvier 2026'];
+  const lignes = LIGNES(['D’après les éléments communiqués, l’opération ne devrait pas présenter d’enjeux concurrentiels.', 'Le closing est prévu après l’autorisation du Conseil.'])
+    .map(l => (/^Objet/.test(l[0]) ? [l[0], 'Communiqué du Conseil de la Concurrence relatif au projet de concentration économique concernant la prise de contrôle conjoint de la société « Beta SA »'] : l));
+  const r = controlesFiche({ documentXml: doc(entete, lignes) });
+  assert.equal(r.procedure, 'normale');
+  assert.ok(!r.observations.some(o => o.categorie === 'conclusion'));
+  assert.ok(r.observations.some(o => /reprend le titre du communiqué/.test(o.observation) && o.extrait.startsWith('Communiqué du Conseil')));
+  assert.ok(!r.corrections.some(c => /FI-0[12]/.test(c.code)));
+  assert.equal(controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable.'])) }).procedure, 'acceleree');
+});
