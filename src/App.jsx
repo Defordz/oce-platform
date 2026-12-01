@@ -541,9 +541,17 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       } catch (e) { avert.push({ kind: "chiffres", message: "Contrôles automatiques (chiffres, " + (cfg.fiche ? "modèle de fiche" : "renvois") + ") non effectués : " + e.message }); }
     }
     // Corrections fixes des fiches d'abord ; une correction du modèle sur le même extrait est écartée.
+    // Guillemets : si le modèle corrige déjà le passage (par exemple « indirect: «X» : est »), sa
+    // correction, plus complète, l'emporte ; deux corrections superposées doubleraient l'espace.
     if (correctionsFiche.length) {
-      const memes = new Set(correctionsFiche.map(c => c.original));
-      corr = correctionsFiche.concat(corr.filter(c => !memes.has(c.original)));
+      const couvert = c => c.code === "FI-04" && c.paragraphe && corr.some(m => {
+        if (!m.original || m.original === c.original) return false;
+        const n = t => t.replace(/[\u00a0\u202f]/g, " "), par = n(c.paragraphe), i = par.indexOf(n(c.original)), j = par.indexOf(n(m.original));
+        return i >= 0 && j >= 0 && i < j + m.original.length && j < i + c.original.length; // espaces insécables comprises
+      });
+      const fixes = correctionsFiche.filter(c => !couvert(c));
+      const memes = new Set(fixes.map(c => c.original));
+      corr = fixes.concat(corr.filter(c => !memes.has(c.original)));
     }
     const grandsNombres = t => new Set((String(t).replace(/(\d)[ \u00a0\u202f](?=\d{3})/g, "$1").match(/\d{5,}/g) || []));
     const recoupe = o => regles.some(r => {
@@ -741,7 +749,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     { const wre = / {2,}/g; let wm; while ((wm = wre.exec(combined)) !== null) wsRuns.push({ a: wm.index + 1, b: wm.index + wm[0].length, ins: "", n: wm[0].length, debut: wm.index }); }
     // Rapports : les suites d'espaces de mise en page (en bord de paragraphe, ou de trois
     // espaces et plus) ne sont pas des fautes ; seule une double espace entre deux mots l'est.
-    if (cfg.rapport) {
+    // Rapports et fiches : les suites d'espaces de mise en page (en début ou en fin de ligne,
+    // ou de trois espaces et plus, par exemple pour pousser « Rapporteur : » à droite) restent.
+    if (relu) {
       const t0 = combined.search(/\S/), t1 = combined.length - (combined.match(/\s*$/) || [""])[0].length;
       for (let k = wsRuns.length - 1; k >= 0; k--) { const w = wsRuns[k]; if (w.n !== 2 || t0 < 0 || w.debut < t0 || w.debut + w.n > t1) wsRuns.splice(k, 1); }
     }

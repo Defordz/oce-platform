@@ -476,13 +476,9 @@ export const REGLES_RAPPORT = [
     regex: [{ find: '(?<![Ii]l )\\bsera procédé(?![a-zà-ÿ])', replace: 'il sera procédé', flags: 'g', label: 'sera procédé -> il sera procédé' }] },
 ];
 
-// Fiches de synthèse : règles des rapports, plus guillemets, « prise de contrôle » et « août ».
+// Fiches de synthèse : règles des rapports, plus « prise de contrôle » et « août ». Les espaces des
+// guillemets sont corrigées dans le navigateur, sur tout le passage cité (src/fiche.js, FI-04).
 export const REGLES_FICHE = REGLES_RAPPORT.map(r => ({ ...r, doctype: 'fiche' })).concat([
-  { code: 'FI-04', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Espaces des guillemets', text: "Une espace après « et avant ».",
-    regex: [
-      { find: '«([^\\s«»])', replace: '« $1', flags: 'g', label: 'espace après «' },
-      { find: '([^\\s«»])»', replace: '$1 »', flags: 'g', label: 'espace avant »' },
-    ] },
   { code: 'FI-05', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Prise de contrôle', text: "« prise de contrôle exclusif / conjoint », jamais « prise du contrôle ».",
     regex: [{ find: '([Pp])rise du (contrôle (?:exclusif|conjoint))', replace: '$1rise de $2', flags: 'g', label: 'prise du contrôle -> prise de contrôle' }] },
   { code: 'FI-06', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Mois d\'août', text: "« août » avec son accent.",

@@ -11,7 +11,8 @@
 //  4. Conversions « X dollars, soit Y dirhams » : taux implicite comparé au taux indiqué
 //     dans la fiche, à défaut aux autres conversions de la même devise.
 //  5. Unités : « 144 708 millions de dirhams », « 35 000 000 millions » (montant ou unité à vérifier).
-//  6. Pourcentages : « 100% » ramené à la forme majoritaire de la fiche, « 100 % » (corrections).
+//  6. Pourcentages : « 100% » ramené à la forme majoritaire de la fiche, « 100 % » ; guillemets
+//     sans espace intérieure (« «Senior plc» ») corrigés sur tout le passage cité (corrections).
 //  7. Nombres écrits sous deux formes (points ou espaces) et police inhabituelle : avertissements.
 //
 // Sorties : observations (commentaires Word), corrections (suivi des modifications),
@@ -169,6 +170,9 @@ function controleEntete({ entete }) {
       const bon = `${n[3]}/OCE/${n[4]}`;
       if (n[2] !== bon) corr.push({ original: n[1] + n[2], suggested: n[1] + bon, reason: "Numéro d'enregistrement au format « 159/OCE/26 » : sans point ni espace parasites.", type: 'forme', code: 'FI-01' });
     }
+    // « n°/ع.ت.إ/2026 218 » : le numéro est tombé après l'année → « n° 218/ع.ت.إ/2026 ».
+    const ar = new RegExp(`n°${ESP}*\\/${ESP}*(ع\\.ت\\.إ)${ESP}*\\/${ESP}*(\\d{4})${ESP}+(\\d{1,4})(?!\\d)`).exec(p);
+    if (ar) corr.push({ original: ar[0], suggested: `n° ${ar[3]}/${ar[1]}/${ar[2]}`, reason: "Numéro d'enregistrement : le numéro se place avant « /ع.ت.إ/ » (« 218/ع.ت.إ/2026 »).", type: 'forme', code: 'FI-01' });
     // « Date d'enregistrement : 06/ aout / 2026 » → « 06 / août / 2026 » (format des fiches, jour sur deux chiffres).
     const d = new RegExp(`(Date d.enregistrement${ESP}*:${ESP}*)(\\d{1,2}${ESP}*\\/${ESP}*[A-Za-zÀ-ÿ]+${ESP}*\\/${ESP}*\\d{4})`).exec(p);
     if (d) {
@@ -310,6 +314,22 @@ function controlePourcentages({ paragraphes }) {
   return corr;
 }
 
+// Guillemets : « «Advent International, L.P.» » → « « Advent International, L.P. » », passage entier
+// (plus lisible et plus sûr qu'une correction réduite à « «A »). Espace : celle que la fiche emploie
+// déjà après « (insécable ou ordinaire).
+function controleGuillemets({ paragraphes }) {
+  const esps = paragraphes.flatMap(p => [...p.matchAll(/«([ \u00a0\u202f])/g)].map(m => m[1]));
+  const esp = esps.filter(e => e === '\u00a0').length > esps.length / 2 ? '\u00a0' : ' ';
+  const corr = [], vus = new Set();
+  for (const p of paragraphes) for (const m of p.matchAll(/«([ \u00a0\u202f]*)([^«»\n]{1,150}?)([ \u00a0\u202f]*)»/g)) {
+    if ((m[1] && m[3]) || !m[2].trim() || vus.has(m[0])) continue;
+    vus.add(m[0]);
+    // « paragraphe » : pour écarter cette correction si le modèle corrige le même passage (App.jsx).
+    corr.push({ original: m[0], suggested: `«${m[1] || esp}${m[2].trim()}${m[3] || esp}»`, reason: "Une espace à l'intérieur des guillemets.", type: 'forme', code: 'FI-04', paragraphe: p });
+  }
+  return corr;
+}
+
 // --- 7. Formats de nombres et polices ---
 function controleFormats({ paragraphes }) {
   const points = [], espaces = [];
@@ -395,7 +415,7 @@ export function controlesFiche({ documentXml, stylesXml = null, themeXml = null 
     ...entete.obs,
     ...modele.obs,
   ];
-  const corrections = [...entete.corr, ...controlePourcentages(f)];
+  const corrections = [...entete.corr, ...controlePourcentages(f), ...controleGuillemets(f)];
   const avertissements = [...modele.avert, ...controleFormats(f), ...controlePolices({ ...f, stylesXml, themeXml })];
   return { observations, corrections, avertissements, procedure: procedureDe(f.entete), texte: f.paragraphes.join('\n') };
 }

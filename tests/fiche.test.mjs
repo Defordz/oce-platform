@@ -114,8 +114,8 @@ test('police différente du reste de la fiche signalée', () => {
 import { REGLES_FICHE, buildPrompt } from '../api/analyze.js';
 const appliquer = t => REGLES_FICHE.reduce((x, c) => c.regex.reduce((y, p) => y.replace(new RegExp(p.find, p.flags), p.replace), x), t);
 
-test('fiches : règles fixes (guillemets, prise de contrôle, août, numéros de loi)', () => {
-  assert.equal(appliquer('la société « Meaban Maroc SARL» et «Beta»'), 'la société « Meaban Maroc SARL » et « Beta »');
+test('fiches : règles fixes du serveur (prise de contrôle, août, numéros de loi), guillemets laissés au navigateur', () => {
+  assert.equal(appliquer('la société « Meaban Maroc SARL» et «Beta»'), 'la société « Meaban Maroc SARL» et «Beta»');
   assert.equal(appliquer('Prise du contrôle conjoint ; la prise du contrôle exclusif'), 'Prise de contrôle conjoint ; la prise de contrôle exclusif');
   assert.equal(appliquer('le 6 aout 2026, Aout, about'), 'le 6 août 2026, Août, about');
   assert.equal(appliquer('la loi n°104-12'), 'la loi n° 104-12');
@@ -140,7 +140,7 @@ test('fiches : prompt de langue propre, modèle Opus 5.5, règles fixes appliqu�
   const c = res.body.corrections.map(x => x.suggested);
   assert.ok(c.some(s => s.includes('C’est une société')));
   assert.ok(c.some(s => /prise de contrôle exclusif/.test(s)));
-  assert.ok(res.body.corrections.some(x => x.code === 'FI-04' && x.original === 'A»' && x.suggested === 'A »'));
+  assert.ok(!res.body.corrections.some(x => x.code === 'FI-04'));
 });
 
 test('fiches : relecture de cohérence propre (consignes, outil, catégories)', async () => {
@@ -174,4 +174,15 @@ test('procédure normale : pas d\'avis attendu ; objet recopié du titre du comm
   assert.ok(r.observations.some(o => /^L'objet reprend le titre du communiqué\. Merci de décrire l'opération elle-même/.test(o.observation) && o.extrait.startsWith('Communiqué du Conseil')));
   assert.ok(!r.corrections.some(c => /FI-0[12]/.test(c.code)));
   assert.equal(controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable.'])) }).procedure, 'acceleree');
+});
+
+test('guillemets corrigés sur tout le passage ; numéro en arabe remis avant « /ع.ت.إ/ »', () => {
+  const entete = ['Fiche de synthèse de l’opération de concentration économique',
+    'Enregistrement au Secrétariat Général du Conseil de la concurrence : n°/ع.ت.إ/2026  218 du 17 novembre 2026', 'Procédure accélérée'];
+  const lignes = LIGNES(['Avis favorable.']).map(l => (/^Objet/.test(l[0]) ? [l[0], 'Prise de contrôle de la société «Senior plc» par « Advent International, L.P.» et « Beta »'] : l));
+  const r = controlesFiche({ documentXml: doc(entete, lignes) });
+  const g = r.corrections.filter(c => c.code === 'FI-04');
+  assert.deepEqual(g.map(c => [c.original, c.suggested]), [['«Senior plc»', '« Senior plc »'], ['« Advent International, L.P.»', '« Advent International, L.P. »']]);
+  assert.ok(r.corrections.some(c => c.code === 'FI-01' && c.original === 'n°/ع.ت.إ/2026  218' && c.suggested === 'n° 218/ع.ت.إ/2026'));
+  assert.equal(r.procedure, 'acceleree');
 });
