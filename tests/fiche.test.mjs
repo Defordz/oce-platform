@@ -92,7 +92,7 @@ test('pourcentages : forme majoritaire de la fiche ; nombres sous deux formes si
 
 test('modèle de fiche : avis final, rubriques, acquéreur et cible', () => {
   const sansAvis = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Absence d’effets horizontaux.', 'Le closing interviendra après l’autorisation du Conseil.'])) });
-  assert.ok(sansAvis.observations.some(o => o.categorie === 'conclusion' && /^Il manque l'avis sur la procédure accélérée demandée/.test(o.observation) && o.extrait.startsWith('Le closing')));
+  assert.ok(sansAvis.observations.some(o => o.categorie === 'conclusion' && /^Il manque l'avis du rapporteur sur la procédure accélérée demandée/.test(o.observation) && o.extrait.startsWith('Le closing')));
   const avecAvis = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Absence d’effets horizontaux.', 'Avis favorable pour la procédure accélérée, sous réserve des vérifications ci-dessus.'])) });
   assert.ok(!avecAvis.observations.some(o => o.categorie === 'conclusion'));
   assert.ok(!avecAvis.avertissements.some(a => /cible|acquéreur|Rubrique/.test(a.message)), avecAvis.avertissements.map(a => a.message).join('\n'));
@@ -185,4 +185,12 @@ test('guillemets corrigés sur tout le passage ; numéro en arabe remis avant «
   assert.deepEqual(g.map(c => [c.original, c.suggested]), [['«Senior plc»', '« Senior plc »'], ['« Advent International, L.P.»', '« Advent International, L.P. »']]);
   assert.ok(r.corrections.some(c => c.code === 'FI-01' && c.original === 'n°/ع.ت.إ/2026  218' && c.suggested === 'n° 218/ع.ت.إ/2026'));
   assert.equal(r.procedure, 'acceleree');
+});
+
+test('cohérence des fiches : le plus grave d\'abord, partie absente dite sans atténuation, manques regroupés', async () => {
+  const { SYSTEM_FICHE } = await import('../api/coherence.js');
+  assert.ok(SYSTEM_FICHE.includes("être bref ne veut pas dire atténuer"));
+  assert.ok(SYSTEM_FICHE.includes("La cible n'est pas présentée"));
+  assert.ok(SYSTEM_FICHE.includes('Regroupe en un seul commentaire tout ce qui manque dans une même partie'));
+  assert.ok(/autre société que celle de l'objet.*dis-le en premier/s.test(SYSTEM_FICHE));
 });

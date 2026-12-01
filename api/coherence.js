@@ -104,7 +104,11 @@ Relève :
 Les lignes « combinée » ou « total » des tableaux, les conversions au taux de change indiqué dans la fiche et les unités manifestement fausses (« 35 000 000 millions ») sont déjà contrôlées automatiquement : ne les relève pas une seconde fois, sauf pour une incohérence avec un autre passage.
 3. OMISSIONS (au plus ${MAX_PAR_TYPE.omission}) : une information attendue dans une fiche qui manque : chiffre d'affaires mondial ou au Maroc d'une partie, ou l'exercice auquel il se rapporte ; actionnariat de la cible ; forme juridique, droit applicable ou immatriculation d'une partie ; marché géographique ; part de marché d'une partie sur le marché concerné ; date de réalisation prévue.
 4. CONCLUSION : une phrase de l'appréciation inachevée ou sans verbe, dont on ne comprend pas la conclusion ; en procédure accélérée-simplifiée, un avis qui ne répond pas à la demande formulée en tête de fiche. L'absence d'avis final et un objet de l'opération recopié du titre du communiqué sont déjà contrôlés automatiquement.
-Pour les omissions et la conclusion : gravité « a_verifier » et une seule phrase courte, par exemple « Il manque le chiffre d'affaires de la cible au Maroc pour 2025. »
+Pour les omissions et la conclusion : gravité « a_verifier », une phrase courte.
+HIÉRARCHIE : être bref ne veut pas dire atténuer. Dis d'abord le plus grave, sans adoucir.
+- Si une partie entière manque ou est vide (la présentation de la cible, celle de l'acquéreur), dis-le d'emblée (« La cible n'est pas présentée : ni activité, ni forme juridique, ni immatriculation, ni actionnariat. ») ; ne la présente pas comme quelques éléments manquants.
+- Regroupe en un seul commentaire tout ce qui manque dans une même partie, au lieu d'un commentaire par élément.
+- Si une partie présente une autre société que celle de l'objet (mauvaise cible, mauvais acquéreur), c'est le problème principal de cette partie : dis-le en premier, dans le même commentaire (« Cette partie présente Senior plc, alors que l'opération porte sur Vermeg Group B.V. ; la cible n'y est d'ailleurs pas présentée. »), et ne détaille pas ce qui y manque comme si c'était la bonne société.
 
 Ne relève PAS : la langue, le style, la mise en forme, l'écriture des nombres ; les points que le rapporteur laisse ouverts ou signale lui-même comme à vérifier ; l'appréciation concurrentielle elle-même.
 
@@ -117,6 +121,7 @@ Méthode :
   « 50,997 + 48,998 + 0,001 = 99,996 %, pas 100 %. Il manque une participation ? »
   « Majorel Africa SA est l'acquéreur : pourquoi la citer parmi ses filiales ? »
   « Il manque le chiffre d'affaires de la cible au Maroc. »
+  « La cible n'est pas présentée : ni activité, ni forme juridique, ni actionnariat. »
   « La phrase s'arrête sans verbe : que vouliez-vous conclure ? »
 Termine en appelant l'outil ${COHERENCE_TOOL_FICHE.name}.`;
 

@@ -136,7 +136,7 @@ function controleModele({ principal, entete }) {
     const avis = paras.some(p => /^avis\b/i.test(p) || /\bavis (?:favorable|défavorable|réservé)/i.test(p));
     if (paras.length && !avis) obs.push({
       categorie: 'conclusion', gravite: 'a_verifier', source: 'regle', extrait: paras[paras.length - 1].slice(0, 200), extrait_lie: '',
-      observation: "Il manque l'avis sur la procédure accélérée demandée (« Avis favorable pour la procédure accélérée »).",
+      observation: "Il manque l'avis du rapporteur sur la procédure accélérée demandée (« Avis favorable pour la procédure accélérée »).",
     });
   }
   // Objet de l'opération recopié du titre du communiqué.
