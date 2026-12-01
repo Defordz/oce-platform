@@ -25,7 +25,8 @@ const authHeaders = () => { const p = getPw(); return p ? { "x-app-password": en
 const LOGO_CC = "data:image/png;base64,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";
 import JSZip from "jszip";
 import { addComments, footnoteTexts, normalize as normTexte } from "./wordComments.js";
-import { controlesChiffres } from "./chiffres.js";
+import { controlesChiffres, controleMemeFait, controleNoms } from "./chiffres.js";
+import { controlesFiche } from "./fiche.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
@@ -72,7 +73,7 @@ Le Conseil de la Concurrence a reçu la notification d'une opération de projet 
 
 Fait à Rabat le 23 avril 2026`;
 
-const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",tous:"Tous"};
+const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",fiche:"Fiche de synthèse",tous:"Tous"};
 const CAT_BG = {FORME:"#dbeafe",FOND:"#fdf5e0",TERMINOLOGIE:"#e8f5ec",BILINGUE:"#f0e8f8"};
 const CAT_FG = {FORME:"#1e40af",FOND:"#7a4a00",TERMINOLOGIE:"#1a5c2a",BILINGUE:"#4a1a6e"};
 const TYPE_BORDER = {forme:"#3b82f6",fond:C.gold,terminologie:C.green,bilingue:C.purple};
@@ -158,6 +159,7 @@ function Sidebar({page, setPage}) {
         {item("decisions","Décisions")}
         {item("lettres","Lettres")}
         {item("rapports","Rapports d'instruction")}
+        {item("fiches","Fiches de synthèse")}
         {item("comparaison","Comparaison FR / AR")}
         {item("historique","Historique")}
         {rubrique("Administration")}
@@ -310,6 +312,14 @@ const CORRECTION_VARIANTS = {
     allowDemo: false,
     rapport: true,
   },
+  fiche: {
+    title: "Corriger les fiches de synthèse",
+    sub: "Langue en suivi des modifications · Chiffres, cohérence et modèle de fiche en commentaires Word",
+    docTypes: [["fiche","Fiche de synthèse","En français"]],
+    defaultType: "fiche",
+    allowDemo: false,
+    fiche: true,
+  },
 };
 
 // Rapports : découpage en parties de taille raisonnable, aux limites de paragraphes.
@@ -331,6 +341,9 @@ const CAT_OBS = {contradiction:"Contradiction",chiffres:"Chiffres",renvoi:"Renvo
 
 function CorrectionPage({consignes, history, setHistory, variant}) {
   const cfg = CORRECTION_VARIANTS[variant] || CORRECTION_VARIANTS.communique;
+  // Rapports et fiches de synthèse : relecture de la langue (suivi des modifications)
+  // et de la cohérence (commentaires Word). Seuls les rapports sont pseudonymisés.
+  const relu = !!(cfg.rapport || cfg.fiche);
   const [docType, setDocType] = useState(cfg.defaultType);
   const [fileName, setFileName] = useState("");
   const [fileContent, setFileContent] = useState("");
@@ -425,7 +438,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         setFileContent(extracted);
         // Rapports : les notes de bas de page sont relues aussi (langue et cohérence).
         const fn = zip.file("word/footnotes.xml");
-        setNotes(cfg.rapport && fn ? footnoteTexts(await fn.async("string"), docXml) : []);
+        setNotes(relu && fn ? footnoteTexts(await fn.async("string"), docXml) : []);
         setDocXmlRapport(cfg.rapport ? { documentXml: docXml, stylesXml: zip.file("word/styles.xml") ? await zip.file("word/styles.xml").async("string") : null } : null);
       } catch(e) {
         setError("Lecture du fichier impossible. Vérifiez qu'il s'agit bien d'un .docx valide.");
@@ -453,7 +466,8 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   // la cohérence sur le document entier, les deux en parallèle.
   const analyzeRapport = async text => {
     if (!optsR.langue && !optsR.coherence) { setError("Choisissez au moins une relecture."); return; }
-    const table = pseudoOn ? tablePseudo : null;
+    // Fiches de synthèse : pas de remplacement des noms (document de synthèse, comme un communiqué).
+    const table = cfg.rapport && pseudoOn ? tablePseudo : null;
     if (table && table.collision) { setError("Le rapport contient déjà des crochets du type [SOC_1] : la pseudonymisation ne peut pas être appliquée sans risque. Décochez-la ou retirez ces crochets."); return; }
     // Seul le texte codé quitte le navigateur ; les noms sont remis au retour.
     const coder = s => (table ? pseudonymiser(s, table) : s);
@@ -477,7 +491,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
           const k = next++;
           let essai = 0;
           while (true) {
-            try { const d = await post("/api/analyze", { text: parts[k], docType: "rapport", opts: { forme: true }, consignes, modele: modeleLangue, pseudonyme: !!table }); res[k] = d.corrections || []; if (d.appel && d.appel.cout) coutLangue += d.appel.cout; break; }
+            try { const d = await post("/api/analyze", { text: parts[k], docType: cfg.defaultType, opts: { forme: true }, consignes, modele: modeleLangue, pseudonyme: !!table }); res[k] = d.corrections || []; if (d.appel && d.appel.cout) coutLangue += d.appel.cout; break; }
             catch (e) { if (++essai >= 2) { res[k] = []; avert.push({ kind: "langue", message: `Partie ${k + 1} sur ${parts.length} non relue (${e.message}). Relancez l'analyse pour la reprendre.` }); break; } }
           }
           faits++; setProgress(p => ({ ...p, faits }));
@@ -489,7 +503,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       res.flat().forEach(c => { const key = c.original + "\u0000" + c.suggested; if (!vu.has(key)) { vu.add(key); out.push(c); } });
       return out;
     })();
-    const coherence = optsR.coherence ? post("/api/coherence", { text: coder(texteCoherence), pseudonyme: !!table })
+    const coherence = optsR.coherence ? post("/api/coherence", { text: coder(texteCoherence), docType: cfg.defaultType, pseudonyme: !!table })
       .then(d => { setProgress(p => ({ ...p, coherence: "terminée" })); return d; })
       .catch(e => { avert.push({ kind: "coherence", message: "Relecture de cohérence non effectuée : " + e.message }); setProgress(p => ({ ...p, coherence: "échec" })); return null; })
       : Promise.resolve(null);
@@ -505,15 +519,30 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     if (coh && coh.avertissement) avert.push({ kind: "coherence", message: coh.avertissement });
     // Contrôles chiffrés sans modèle (totaux des tableaux, même fait cité avec deux chiffres) :
     // ils priment sur une observation du modèle qui porte sur le même passage.
-    let regles = [];
-    if (optsR.coherence && fileBytes) {
+    let regles = [], correctionsFiche = [];
+    if ((optsR.coherence || cfg.fiche) && fileBytes) {
       try {
         const z = await JSZip.loadAsync(fileBytes);
-        const documentXml = await z.file("word/document.xml").async("string");
-        const stylesXml = z.file("word/styles.xml") ? await z.file("word/styles.xml").async("string") : null;
-        // Contrôles sans modèle : chiffres (totaux, même fait, noms) et renvois (sommaire, numérotation des tableaux).
-        regles = controlesChiffres({ documentXml, text: texteLangue }).concat(controleRenvois({ text: texteLangue, documentXml, stylesXml }));
-      } catch (e) { avert.push({ kind: "chiffres", message: "Contrôles automatiques (chiffres, renvois) non effectués : " + e.message }); }
+        const lireXml = async n => (z.file(n) ? await z.file(n).async("string") : null);
+        const documentXml = await lireXml("word/document.xml");
+        const stylesXml = await lireXml("word/styles.xml");
+        if (cfg.fiche) {
+          // Fiches : modèle de fiche, en-tête, lignes combinées, conversions, unités, pourcentages,
+          // formats et polices ; puis même fait cité avec deux chiffres, même personne nommée deux fois.
+          const f = controlesFiche({ documentXml, stylesXml, themeXml: await lireXml("word/theme/theme1.xml") });
+          if (optsR.coherence) regles = f.observations.concat(controleMemeFait(texteLangue), controleNoms(texteLangue));
+          if (optsR.langue) correctionsFiche = f.corrections;
+          avert.push(...f.avertissements);
+        } else {
+          // Contrôles sans modèle : chiffres (totaux, même fait, noms) et renvois (sommaire, numérotation des tableaux).
+          regles = controlesChiffres({ documentXml, text: texteLangue }).concat(controleRenvois({ text: texteLangue, documentXml, stylesXml }));
+        }
+      } catch (e) { avert.push({ kind: "chiffres", message: "Contrôles automatiques (chiffres, " + (cfg.fiche ? "modèle de fiche" : "renvois") + ") non effectués : " + e.message }); }
+    }
+    // Corrections fixes des fiches d'abord ; une correction du modèle sur le même extrait est écartée.
+    if (correctionsFiche.length) {
+      const memes = new Set(correctionsFiche.map(c => c.original));
+      corr = correctionsFiche.concat(corr.filter(c => !memes.has(c.original)));
     }
     const grandsNombres = t => new Set((String(t).replace(/(\d)[ \u00a0\u202f](?=\d{3})/g, "$1").match(/\d{5,}/g) || []));
     const recoupe = o => regles.some(r => {
@@ -526,10 +555,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     setObservations(obs);
     setWarnings(avert);
     setScore(null);
-    setSynthese([optsR.langue ? `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).` : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
+    setSynthese([optsR.langue ? (cfg.fiche ? `${corr.length} correction(s) de langue et de forme.` : `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).`) : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
     setAppel(null);
     setCout({ langue: optsR.langue ? coutLangue : null, coherence: coh && coh.appel ? coh.appel.cout : null, modeleLangue: NOMS_MODELES[modeleLangue] });
-    setHistory(h => [{ id: Date.now(), file: fileName || "Rapport", type: "rapport", corrections: corr.length, score: null, date: new Date().toLocaleDateString("fr-FR"), data: corr, synthese: `${obs.length} observation(s) de cohérence` }, ...h]);
+    setHistory(h => [{ id: Date.now(), file: fileName || (cfg.fiche ? "Fiche" : "Rapport"), type: cfg.defaultType, corrections: corr.length, score: null, date: new Date().toLocaleDateString("fr-FR"), data: corr, synthese: `${obs.length} observation(s) de cohérence` }, ...h]);
     setProgress(null);
     setPhase("results");
   };
@@ -537,7 +566,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const analyze = async () => {
     const text = fileContent || (cfg.allowDemo ? DEMO_TEXT : "");
     if (!text) { setError("Veuillez d'abord charger un document (.docx)."); return; }
-    if (cfg.rapport) return analyzeRapport(text);
+    if (relu) return analyzeRapport(text);
     setPhase("loading"); setLoadStep(0); setStatuses({}); setError(""); setNotApplied([]); setWarnings([]); setVerifications([]); setCategorie(null);
 
     // Animate steps
@@ -801,7 +830,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       // Rapports : les corrections de langue s'appliquent aussi aux notes de bas de page.
       let notesXml = zip.file("word/footnotes.xml") ? await zip.file("word/footnotes.xml").async("string") : null;
       const notesAvant = notesXml;
-      if (cfg.rapport && notesXml) {
+      if (relu && notesXml) {
         notesXml = notesXml.replace(/(<w:p\b[\s\S]*?<\/w:p>)/g, para => applyTrackChangesToPara(para, correctionsList, appliedFlags, changeId, date));
         zip.file("word/footnotes.xml", notesXml);
       }
@@ -829,10 +858,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         zip.file("[Content_Types].xml", out.contentTypesXml);
       }
       // Rapports : contrôle du fichier relu contre l'original (texte intact, noms remis, aucun code restant).
-      if (cfg.rapport) setControleFinal(verifierFichierFinal({
+      if (relu) setControleFinal(verifierFichierFinal({
         docAvant: docXml, docApres: docFinal, notesAvant, notesApres: notesXml, commentsApres: commentsFinal, table: tableAnalyse,
         corrections: { retenues: accepted.length, appliquees: appliedFlags.filter(Boolean).length },
-        commentaires: obsGardees.length ? { total: obsGardees.length, nonLocalises } : null,
+        commentaires: obsGardees.length ? { total: obsGardees.length, nonLocalises } : null, fiche: !!cfg.fiche,
       }));
       const blob = await zip.generateAsync({
         type: "blob",
@@ -841,7 +870,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = (fileName||"document").replace(/\.docx$/i, "") + (cfg.rapport ? "_relu.docx" : "_corrections.docx");
+      a.download = (fileName||"document").replace(/\.docx$/i, "") + (relu ? "_relu.docx" : "_corrections.docx");
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
@@ -879,7 +908,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         {/* Gauche */}
         <div style={{display:"flex",flexDirection:"column",gap:16}}>
           <Card>
-            <SLabel>{cfg.rapport ? "1 · Document" : "Document à corriger"}</SLabel>
+            <SLabel>{relu ? "1 · Document" : "Document à corriger"}</SLabel>
             <div
               role="button" tabIndex={0}
               onClick={() => fileRef.current.click()}
@@ -890,13 +919,13 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
             >
               <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:8}}><Icon n="doc" size={30} stroke={1.5}/></div>
               <div style={{fontSize: 14,fontWeight:500,color:C.text,wordBreak:"break-word"}}>{fileName || "Déposer le fichier ici ou cliquer pour le choisir"}</div>
-              <div style={{fontSize: 12.5,color:C.text3,marginTop:4}}>{cfg.rapport ? "Word (.docx) en français" : "Word (.docx) en français ou en arabe"} · les anciens .doc sont à convertir</div>
+              <div style={{fontSize: 12.5,color:C.text3,marginTop:4}}>{relu ? "Word (.docx) en français" : "Word (.docx) en français ou en arabe"} · les anciens .doc sont à convertir</div>
               {!fileName && cfg.allowDemo && <div style={{fontSize: 12.5,color:C.text3,marginTop:5,fontStyle:"italic"}}>Sans fichier : document de démonstration utilisé</div>}
             </div>
             <input ref={fileRef} type="file" accept=".docx,.doc,.pdf,.txt" style={{display:"none"}} onChange={e => handleFile(e.target.files[0])} />
           </Card>
 
-          {!cfg.rapport && (
+          {!relu && (
           <Card>
             <SLabel>Type de document</SLabel>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
@@ -1038,8 +1067,8 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
           )}
 
           <Card>
-            <SLabel>{cfg.rapport ? `${fileContent ? 3 : 2} · Relectures` : "Options de correction"}</SLabel>
-            {cfg.rapport && [["langue","Langue","Orthographe, grammaire, syntaxe, ponctuation · suivi des modifications"],["coherence","Cohérence","Contradictions de faits, erreurs de chiffres, renvois, omissions importantes · commentaires Word"]].map(([k,label,sub]) => (
+            <SLabel>{cfg.rapport ? `${fileContent ? 3 : 2} · Relectures` : cfg.fiche ? "2 · Relectures" : "Options de correction"}</SLabel>
+            {relu && [["langue","Langue","Orthographe, grammaire, syntaxe, ponctuation · suivi des modifications"],["coherence","Cohérence",cfg.fiche ? "Chiffres et calculs, contradictions, omissions, modèle de fiche · commentaires Word" : "Contradictions de faits, erreurs de chiffres, renvois, omissions importantes · commentaires Word"]].map(([k,label,sub]) => (
               <div key={k} onClick={() => setOptsR(o => ({...o,[k]:!o[k]}))} style={{display:"flex",alignItems:"center",gap:9,padding:"7px 10px",border:`1px solid ${optsR[k]?C.navy2:C.border}`,borderRadius:7,cursor:"pointer",background:optsR[k]?C.blueLight:"#fff",marginBottom:5,transition:"all .15s"}}>
                 <div style={{width:15,height:15,border:`1.5px solid ${optsR[k]?C.navy2:C.border2}`,borderRadius:4,background:optsR[k]?C.navy2:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                   {optsR[k] && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3 5.5L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round"/></svg>}
@@ -1051,7 +1080,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               </div>
             ))}
             {cfg.rapport && fileContent && <div style={{fontSize:11,color:C.text3,margin:"2px 0 4px"}}>{decouper(fileContent + "\n" + notes.flatMap(n => n.paras).join("\n")).length} partie(s) à relire pour la langue · {Math.round(fileContent.length / 1000)} 000 caractères{notes.length ? ` et ${notes.length} notes de bas de page` : ""}</div>}
-            {!cfg.rapport && [["forme","Corrections de forme","Orthographe, syntaxe, typographie"],["fond","Corrections de fond","Qualification juridique, structure"],["terminologie","Terminologie consacrée","Termes loi n°104-12"]].map(([k,label,sub]) => (
+            {!relu && [["forme","Corrections de forme","Orthographe, syntaxe, typographie"],["fond","Corrections de fond","Qualification juridique, structure"],["terminologie","Terminologie consacrée","Termes loi n°104-12"]].map(([k,label,sub]) => (
               <div key={k} onClick={() => setOpts(o => ({...o,[k]:!o[k]}))} style={{display:"flex",alignItems:"center",gap:9,padding:"7px 10px",border:`1px solid ${opts[k]?C.navy2:C.border}`,borderRadius:7,cursor:"pointer",background:opts[k]?C.blueLight:"#fff",marginBottom:5,transition:"all .15s"}}>
                 <div style={{width:15,height:15,border:`1.5px solid ${opts[k]?C.navy2:C.border2}`,borderRadius:4,background:opts[k]?C.navy2:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                   {opts[k] && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3 5.5L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round"/></svg>}
@@ -1114,11 +1143,11 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               <Card>
                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:14}}>
                   <h2 style={H2}>Résumé de l'analyse</h2>
-                  {!cfg.rapport && score != null && <span style={{background:score>=7?C.greenLight:C.amberLight,color:score>=7?C.green:C.amber,padding:"4px 11px",borderRadius:999,fontSize: 13,fontWeight:600}}>Score : {score}/10</span>}
+                  {!relu && score != null && <span style={{background:score>=7?C.greenLight:C.amberLight,color:score>=7?C.green:C.amber,padding:"4px 11px",borderRadius:999,fontSize: 13,fontWeight:600}}>Score : {score}/10</span>}
                 </div>
-                <div style={{display:"grid",gridTemplateColumns:`repeat(${cfg.rapport ? 3 : 4},minmax(0,1fr))`,gap:12,marginBottom:14}}>
-                  {(cfg.rapport
-                    ? [["corrections de langue",corrections.length,C.navy],["observations importantes",observations.filter(o=>o.gravite==="importante").length,C.red],["points à vérifier",observations.filter(o=>o.gravite!=="importante").length,C.amber]]
+                <div style={{display:"grid",gridTemplateColumns:`repeat(${relu ? 3 : 4},minmax(0,1fr))`,gap:12,marginBottom:14}}>
+                  {(relu
+                    ? [[cfg.fiche ? "corrections de langue et de forme" : "corrections de langue",corrections.length,C.navy],["observations importantes",observations.filter(o=>o.gravite==="importante").length,C.red],["points à vérifier",observations.filter(o=>o.gravite!=="importante").length,C.amber]]
                     : [["forme",corrections.filter(c=>c.type==="forme").length,C.navy],["fond",corrections.filter(c=>c.type==="fond").length,C.amber],["terminologie",corrections.filter(c=>c.type==="terminologie"||c.type==="bilingue").length,C.green],["score",score+"/10",C.navy]]).map(([label,val,color]) => (
                     <div key={label}>
                       <div style={{fontSize: 28,fontWeight:600,color,lineHeight:1.15}}>{val}</div>
@@ -1166,7 +1195,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               </Card>
               )}
 
-              {cfg.rapport && observations.length > 0 && (
+              {relu && observations.length > 0 && (
               <Card>
                 <h2 style={{...H2,marginBottom:4}}>Observations de cohérence ({observations.length})</h2>
                 <p style={{fontSize: 13,color:C.text3,margin:"0 0 12px"}}>Chaque observation gardée devient un commentaire dans la marge du fichier Word, sur le paragraphe cité. Le texte n'est pas modifié.</p>
@@ -1191,10 +1220,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               </Card>
               )}
 
-              {(!cfg.rapport || corrections.length > 0) && (
+              {(!relu || corrections.length > 0) && (
               <Card>
                 <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}>
-                  <h2 style={H2}>{cfg.rapport ? "Corrections de langue" : "Corrections suggérées"} ({corrections.length})</h2>
+                  <h2 style={H2}>{cfg.fiche ? "Corrections de langue et de forme" : relu ? "Corrections de langue" : "Corrections suggérées"} ({corrections.length})</h2>
                   <div style={{display:"flex",gap:8}}>
                     <button type="button" onClick={acceptAll} style={btnSecondaire}>Tout accepter</button>
                     <button type="button" onClick={rejectAll} style={btnSecondaire}>Tout rejeter</button>
@@ -1211,7 +1240,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
                           <span style={{fontSize: 14,color:C.green,fontWeight:500,whiteSpace:"pre-line",wordBreak:"break-word"}}>{c.suggested}</span>
                         </div>
                         <div style={{fontSize: 12.5,color:C.text2,marginTop:3,lineHeight:1.5,display:"flex",flexWrap:"wrap",alignItems:"center",gap:6}}>
-                          {!cfg.rapport && c.type && <Badge t={c.type.toUpperCase()} small/>}
+                          {!relu && c.type && <Badge t={c.type.toUpperCase()} small/>}
                           {c.code && <span style={{color:C.text3,fontFamily:"monospace"}}>{c.code}</span>}
                           <span>{c.reason}</span>
                         </div>
@@ -1227,10 +1256,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               )}
 
               <button onClick={downloadWord} style={{width:"100%",minHeight:54,padding:"12px",border:"none",borderRadius:8,background:C.gold,color:C.text,fontSize: 15,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
-                <Icon n="telecharger" size={18}/> {cfg.rapport ? "Télécharger le rapport relu (.docx)" : "Télécharger Word (.docx) avec corrections"}
+                <Icon n="telecharger" size={18}/> {cfg.rapport ? "Télécharger le rapport relu (.docx)" : cfg.fiche ? "Télécharger la fiche relue (.docx)" : "Télécharger Word (.docx) avec corrections"}
               </button>
 
-              {cfg.rapport && controleFinal && (
+              {relu && controleFinal && (
                 <Card style={{border:`1px solid ${controleFinal.ok ? C.greenLine : C.redLine}`}}>
                   <div style={{fontSize: 15,fontWeight:600,color:controleFinal.ok ? C.green : C.red,marginBottom:8,display:"flex",alignItems:"center",gap:8}}><Icon n={controleFinal.ok ? "ok" : "alerte"} size={18}/>{controleFinal.ok ? "Fichier relu vérifié" : "Fichier relu : points à vérifier"}</div>
                   {controleFinal.controles.map((c, i) => (
@@ -2056,6 +2085,7 @@ export default function App() {
           {page==="decisions"     && <CorrectionPage variant="decision" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="lettres"       && <CorrectionPage variant="lettre" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="rapports"      && <CorrectionPage variant="rapport" consignes={consignes} history={history} setHistory={setHistory}/>}
+          {page==="fiches"        && <CorrectionPage key="fiche" variant="fiche" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}

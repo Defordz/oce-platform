@@ -5,6 +5,7 @@
 // nombre limité et en une phrase simple qui oriente le lecteur. Le modèle rend,
 // pour chaque observation, l'extrait exact où l'ancrer. Les observations deviennent des
 // commentaires Word ; le texte n'est jamais modifié par cette relecture.
+// Fiches de synthèse : même relecture, avec ses propres points de contrôle (SYSTEM_FICHE).
 
 import { requireAppPassword } from '../lib/auth.js';
 import { callStructured } from '../lib/anthropic.js';
@@ -65,6 +66,52 @@ Méthode :
 - « observation » : une à deux phrases, factuelles. Les montants s'écrivent en entier, sans abréviation ni arrondi.
 Termine en appelant l'outil ${COHERENCE_TOOL.name}.`;
 
+// --- Fiches de synthèse ---
+const MAX_OBS_FICHE = 15;
+export const COHERENCE_TOOL_FICHE = {
+  ...COHERENCE_TOOL,
+  description: "Renvoie les observations de cohérence relevées dans la fiche de synthèse.",
+  input_schema: {
+    ...COHERENCE_TOOL.input_schema,
+    properties: {
+      ...COHERENCE_TOOL.input_schema.properties,
+      observations: {
+        type: 'array',
+        items: {
+          ...COHERENCE_TOOL.input_schema.properties.observations.items,
+          properties: {
+            ...COHERENCE_TOOL.input_schema.properties.observations.items.properties,
+            categorie: { type: 'string', enum: ['contradiction', 'chiffres', 'omission', 'conclusion'] },
+            extrait: { type: 'string', description: 'Passage EXACT de la fiche, mot pour mot, pris dans UN SEUL paragraphe (20 à 200 caractères), sur lequel ancrer le commentaire.' },
+          },
+        },
+      },
+      synthese: { type: 'string', description: 'Appréciation générale de la cohérence de la fiche, en 2 ou 3 phrases.' },
+    },
+  },
+};
+
+export const SYSTEM_FICHE = `Tu relis, pour le Conseil de la concurrence du Maroc, une FICHE DE SYNTHÈSE d'une opération de concentration économique, établie par le rapporteur à partir du dossier de notification. Elle comprend un en-tête (rapporteur, numéro et date d'enregistrement, demande de procédure accélérée-simplifiée) puis un tableau : objet de l'opération ; nature de l'opération ; entreprises concernées (acquéreur : présentation, actionnariat, filiales au Maroc, chiffre d'affaires monde et Maroc ; cible : présentation, actionnariat, chiffre d'affaires) ; marchés concernés définis par les parties ; parts de marché des parties ; appréciation préliminaire du rapporteur, qui se termine par son avis sur la procédure.
+
+Ta tâche : relever ce qui, laissé en l'état, rend la fiche fausse ou incohérente.
+
+Relève :
+1. CONTRADICTIONS : l'objet, la nature et l'appréciation qui ne décrivent pas la même opération (contrôle exclusif ou conjoint, pourcentage acquis, acquéreur, cible) ; une société présentée à la fois comme l'acquéreur et comme l'une de ses filiales ; un même actionnaire ou un même nom écrit de deux façons pour deux rôles différents ; un marché analysé dans l'appréciation qui n'est pas celui défini plus haut ; une conclusion qui ne découle pas des parts de marché indiquées ; une date de réalisation antérieure à la date d'enregistrement.
+2. CHIFFRES : des participations au capital d'une même société dont la somme n'atteint pas ou dépasse 100 % ; un chiffre cité deux fois avec deux valeurs (part de marché, chiffre d'affaires, prix, pourcentage acquis) ; une part de marché incompatible avec le chiffre d'affaires et la taille du marché indiqués (chiffre d'affaires divisé par la taille du marché) ; un chiffre d'affaires ou un prix invraisemblable au regard du reste de la fiche (unité probablement fausse) ; un capital social incompatible avec le nombre de parts ou d'actions indiqué.
+Les lignes « combinée » ou « total » des tableaux, les conversions au taux de change indiqué dans la fiche et les unités manifestement fausses (« 35 000 000 millions ») sont déjà contrôlées automatiquement : ne les relève pas une seconde fois, sauf pour une incohérence avec un autre passage.
+3. OMISSIONS (au plus ${MAX_PAR_TYPE.omission}) : une information attendue dans une fiche qui manque : chiffre d'affaires mondial ou au Maroc d'une partie, ou l'exercice auquel il se rapporte ; actionnariat de la cible ; forme juridique, droit applicable ou immatriculation d'une partie ; marché géographique ; part de marché d'une partie sur le marché concerné ; date de réalisation prévue.
+4. CONCLUSION : une phrase de l'appréciation inachevée ou sans verbe, dont on ne comprend pas la conclusion ; un avis qui ne répond pas à la demande de procédure formulée en tête de fiche.
+Pour les omissions et la conclusion : gravité « a_verifier » et une seule phrase simple qui oriente le lecteur, par exemple « Le chiffre d'affaires de la cible au Maroc pour 2025 n'est pas indiqué. »
+
+Ne relève PAS : la langue, le style, la mise en forme, l'écriture des nombres ; les points que le rapporteur laisse ouverts ou signale lui-même comme à vérifier ; l'appréciation concurrentielle elle-même.
+
+Méthode :
+- Lis toute la fiche avant de conclure. Ne t'appuie que sur son texte ; refais les calculs toi-même.
+- Une observation par problème. Au plus ${MAX_OBS_FICHE} observations : d'abord les contradictions et les chiffres, les plus graves en tête ; zéro si la fiche est cohérente.
+- « extrait » : recopie EXACTEMENT un passage de la fiche (20 à 200 caractères, un seul paragraphe), sans corriger son orthographe ni sa ponctuation : il sert à placer le commentaire dans le fichier Word. Pour une omission, c'est le passage où l'information aurait dû figurer. « extrait_lie » : le passage en contradiction avec le premier, recopié de même, sinon une chaîne vide.
+- « observation » : une à deux phrases, factuelles, avec le calcul quand il y en a un. Les montants s'écrivent en entier, sans abréviation ni arrondi.
+Termine en appelant l'outil ${COHERENCE_TOOL_FICHE.name}.`;
+
 function setCors(res) {
   if (ALLOWED_ORIGIN) res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -81,31 +128,32 @@ export default async function handler(req, res) {
 
   const full = String((req.body || {}).text || '');
   const pseudonyme = !!(req.body || {}).pseudonyme;
+  const fiche = (req.body || {}).docType === 'fiche';
   if (!full.trim()) return res.status(400).json({ error: 'Texte manquant.' });
   const text = full.slice(0, MAX_CHARS);
   const tronque = full.length > MAX_CHARS;
 
   try {
-    const out = await callStructured({ apiKey, system: SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}RAPPORT D'INSTRUCTION :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: COHERENCE_TOOL, maxTokens: 12000 });
+    const out = await callStructured({ apiKey, system: fiche ? SYSTEM_FICHE : SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}${fiche ? 'FICHE DE SYNTHÈSE' : "RAPPORT D'INSTRUCTION"} :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: fiche ? COHERENCE_TOOL_FICHE : COHERENCE_TOOL, maxTokens: 12000, model: 'claude-opus-5-5' });
     const parType = {};
     const observations = (Array.isArray(out.observations) ? out.observations : [])
       .filter(o => o && o.observation && o.extrait)
       .filter(o => { const max = MAX_PAR_TYPE[o.categorie]; parType[o.categorie] = (parType[o.categorie] || 0) + 1; return !max || parType[o.categorie] <= max; })
-      .slice(0, MAX_OBS)
+      .slice(0, fiche ? MAX_OBS_FICHE : MAX_OBS)
       .map(o => {
         const extrait = realignOriginal(text, String(o.extrait).trim());
         const lie = o.extrait_lie ? realignOriginal(text, String(o.extrait_lie).trim()) : '';
         return { categorie: o.categorie || 'autre', gravite: o.gravite === 'importante' ? 'importante' : 'a_verifier', extrait, extrait_lie: lie, observation: String(o.observation).trim(), localise: text.includes(extrait) };
       });
     // Contradictions et chiffres d'abord (les plus graves en tête), puis renvois et omissions.
-    const ordre = { importante: 0, a_verifier: 1 }, rang = { contradiction: 0, chiffres: 0, renvoi: 1, omission: 2 };
+    const ordre = { importante: 0, a_verifier: 1 }, rang = { contradiction: 0, chiffres: 0, renvoi: 1, conclusion: 1, omission: 2 };
     observations.sort((a, b) => (rang[a.categorie] ?? 0) - (rang[b.categorie] ?? 0) || ordre[a.gravite] - ordre[b.gravite]);
     return res.status(200).json({
       observations,
       synthese: out.synthese || '',
       appel: out._meta || null,
       cout: out._meta ? out._meta.cout : null,
-      avertissement: tronque ? `Rapport très long : seuls les ${MAX_CHARS.toLocaleString('fr-FR')} premiers caractères ont été relus pour la cohérence.` : '',
+      avertissement: tronque ? `${fiche ? 'Fiche très longue' : 'Rapport très long'} : seuls les ${MAX_CHARS.toLocaleString('fr-FR')} premiers caractères ont été relus pour la cohérence.` : '',
     });
   } catch (e) {
     return res.status(e.status || 500).json({ error: e.message });

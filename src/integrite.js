@@ -29,7 +29,7 @@ const extrait = s => (s.length > 90 ? s.slice(0, 90) + '…' : s);
 /**
  * @returns {{ok: boolean, controles: {ok: boolean, libelle: string, detail?: string}[]}}
  */
-export function verifierFichierFinal({ docAvant, docApres, notesAvant = null, notesApres = null, commentsApres = null, table = null, corrections = { retenues: 0, appliquees: 0 }, commentaires = null }) {
+export function verifierFichierFinal({ docAvant, docApres, notesAvant = null, notesApres = null, commentsApres = null, table = null, corrections = { retenues: 0, appliquees: 0 }, commentaires = null, fiche = false }) {
   const controles = [];
 
   // 1. Texte d'origine intact.
@@ -42,13 +42,13 @@ export function verifierFichierFinal({ docAvant, docApres, notesAvant = null, no
   }
   controles.push(ecarts.length
     ? { ok: false, libelle: "Texte d'origine modifié en dehors des corrections suivies", detail: ecarts.slice(0, 5).join(' ; ') }
-    : { ok: true, libelle: "Texte d'origine intact : en refusant toutes les modifications, on retrouve exactement le rapport déposé" });
+    : { ok: true, libelle: `Texte d'origine intact : en refusant toutes les modifications, on retrouve exactement ${fiche ? 'la fiche déposée' : 'le rapport déposé'}` });
 
-  // 2. Aucun code restant.
+  // 2. Aucun code restant (rapports : les fiches ne sont pas pseudonymisées).
   const accepte = paras(docApres, paraAccepte).concat(paras(notesApres, paraAccepte)).join('\n');
   const enComment = commentsApres ? paras(commentsApres, paraAccepte).join('\n') : '';
   const restes = [...new Set((accepte + '\n' + enComment).match(RE_RESTE) || [])];
-  controles.push(restes.length
+  if (!fiche) controles.push(restes.length
     ? { ok: false, libelle: 'Codes restés dans le fichier', detail: restes.slice(0, 10).join(', ') }
     : { ok: true, libelle: 'Aucun code de pseudonymisation dans le texte, les corrections ni les commentaires' });
 

@@ -22,6 +22,7 @@ const TYPE_LABELS = {
   lettre_fr: 'lettre du Conseil en français',
   bilingue: 'document bilingue',
   rapport: "extrait d'un rapport d'instruction (en français)",
+  fiche: "fiche de synthèse d'une opération de concentration économique (en français)",
 };
 const isLetter = t => /^lettre_/.test(String(t || ''));
 
@@ -33,7 +34,7 @@ function appliesTo(c, docType) {
   if (!c) return false;
   if (c.doctype === docType || c.doctype === 'tous') return true;
   if (isLetter(docType)) return c.doctype === 'lettres';
-  if (docType === 'rapport') return false;
+  if (docType === 'rapport' || docType === 'fiche') return false;
   return c.doctype === 'bilingue';
 }
 const SCOPE_LABELS = {
@@ -188,7 +189,27 @@ CE QUE TU NE TOUCHES PAS :
 - préposition et article (« prise de contrôle », « pour les besoins de ») ;
 - majuscules accentuées (« l'Économie ») et ponctuation des incises.
 Une contradiction ou une incohérence entre passages n'est pas de ton ressort ici : une autre relecture s'en charge.`;
-  const structure = docType === 'rapport' ? structureRapport : docType === 'decision_ar' ? structureDecision : isLetter(docType) ? `REPÈRES DE STRUCTURE D'UNE LETTRE (pour le périmètre des consignes) :
+  const structureFiche = `CE QUE TU CORRIGES : une FICHE DE SYNTHÈSE d'une opération de concentration économique, rédigée en français par le rapporteur : un en-tête (rapporteur, numéro et date d'enregistrement, demande de procédure), puis un tableau (objet et nature de l'opération, entreprises concernées : acquéreur et cible, marchés concernés, parts de marché, appréciation préliminaire du rapporteur). Corrige UNIQUEMENT la langue :
+- orthographe, lettres manquantes ou en trop, mots collés ou coupés, accents (y compris sur les majuscules : « RÉSUMÉ ») ;
+- grammaire : accords (genre, nombre, participes), conjugaison, prépositions, articles ;
+- syntaxe : mot manquant ou répété, phrase incomplète ou bancale (corrige le minimum pour la rendre correcte ; si le mot manquant n'est pas évident, laisse la phrase : une autre relecture la signale) ;
+- ponctuation et typographie (espaces, majuscules, guillemets, parenthèses).
+CE QUE TU NE TOUCHES PAS :
+- le raisonnement, le style et le vocabulaire technique : ne reformule jamais une phrase correcte, et ne supprime aucun mot sauf un mot répété ou parasite (« marché de produits », « marché géographique », « contrôle exclusif », « closing », « rollover » sont des termes d'usage) ;
+- les intitulés des rubriques du tableau, le numéro et la date d'enregistrement, et l'écriture des pourcentages : ils sont contrôlés automatiquement par ailleurs ;
+- les chiffres, montants, pourcentages, taux de change, dates, dénominations sociales (même en majuscules), noms de personnes, intitulés de marchés ;
+- les listes de filiales et de sociétés de portefeuille : seulement leur orthographe et leur ponctuation ;
+- les espaces de mise en page (suite d'espaces, espaces en fin de ligne) et les références en arabe (« 089/ع.ت.إ/2026 »).
+À VÉRIFIER EN PARTICULIER (erreurs fréquentes dans ces fiches) :
+- « prise de contrôle » (jamais « prise du contrôle ») ;
+- accord avec une personne nommée : « Madame X, associée unique », « l'associée historique » ;
+- accord d'un participe ou d'un adjectif avec le nom auquel il se rapporte réellement (« une date limite fixée », « le marché, tel que documenté ») ;
+- mot doublé ou parasite (« C'est est une société ») ;
+- virgule entre le verbe et son complément (« solliciter, la confirmation » : la virgule se retire) ;
+- préposition ou article oubliés dans une énumération (« dans le domaine du conseil … et de l'achat ») ;
+- point final manquant à la fin d'un paragraphe rédigé.
+Une contradiction, une erreur de calcul ou une omission n'est pas de ton ressort ici : une autre relecture s'en charge.`;
+  const structure = docType === 'fiche' ? structureFiche : docType === 'rapport' ? structureRapport : docType === 'decision_ar' ? structureDecision : isLetter(docType) ? `REPÈRES DE STRUCTURE D'UNE LETTRE (pour le périmètre des consignes) :
 - DESTINATAIRE : qualité, entité et ville du destinataire, en tête de lettre (« الفاضل المحترم / السيد وزير … / - الرباط - » ; « À l'attention de Maître … »).
 - RUBRIQUES : « الموضوع » / « المرجع » / « المرفقات » (« Objet » / « Référence » / « P.J. »).
 - OUVERTURE : « سلام تام بوجود مولانا الإمام، » puis « وبعد، » (lettre arabe) ; l'appel (« Maître, », « Madame la Ministre, ») dans une lettre française.
@@ -199,7 +220,7 @@ Une consigne qui précise un périmètre ne s'applique QUE dans ce périmètre.`
 - RUBRIQUES DU TABLEAU : « Noms des entreprises et groupes concernés », « L'acquéreur », « La cible », « Nature de l'opération », « Secteurs économiques concernés », « Délai… », et leurs équivalents arabes.
 - RÉSUMÉ NON CONFIDENTIEL : de « RÉSUMÉ NON CONFIDENTIEL DE L'OPÉRATION FOURNI PAR LES PARTIES » (« ملخص غير سري للعملية مسلم من قبل الأطراف ») jusqu'à « Fait à Rabat » (« حرر في الرباط »).
 Une consigne qui précise un périmètre ne s'applique QUE dans ce périmètre.`;
-  const datesRule = docType === 'rapport'
+  const datesRule = docType === 'rapport' || docType === 'fiche'
     ? `- Les dates, chiffres et montants ne se corrigent pas ici : seule leur typographie (espaces, ponctuation) peut l'être.`
     : isLetter(docType)
     ? `- Les DATES de la lettre (jour de la semaine, jours fériés, délai de convocation, délai de réponse, chronologie des courriers et décisions cités) sont contrôlées automatiquement par ailleurs : ne propose AUCUNE correction portant sur une date.
@@ -224,7 +245,7 @@ RÈGLES IMPORTANTES :
 - "suggested" contient le même extrait, corrigé.
 - Si un mot parasite est inséré dans un mot (ex: "dsdmet"), "original" = "dsdmet" et "suggested" = "met".
 - Relève TOUTES les occurrences de chaque type d'erreur dans tout le document.
-${docType === 'rapport' ? '- Aucune correction automatique n\'est faite sur ce document en dehors des règles listées ci-dessous : relève toi-même les espaces, guillemets et accords fautifs.' : '- Les corrections purement mécaniques (espaces de guillemets, accords simples, numéros de loi et de décret, noms de pays des adresses) sont déjà appliquées automatiquement par ailleurs : concentre-toi sur ce qui demande du jugement.'}
+${docType === 'rapport' || docType === 'fiche' ? '- Aucune correction automatique n\'est faite sur ce document en dehors des règles listées ci-dessous : relève toi-même les espaces, guillemets et accords fautifs.' : '- Les corrections purement mécaniques (espaces de guillemets, accords simples, numéros de loi et de décret, noms de pays des adresses) sont déjà appliquées automatiquement par ailleurs : concentre-toi sur ce qui demande du jugement.'}
 - Les formes fixées par les règles automatiques ci-dessous font foi, même si une autre forme te paraît plus correcte : ne propose JAMAIS de les modifier ni d'y revenir.${rulesC ? `\n${rulesC}` : ''}
 ${datesRule}
 - "code" est EXACTEMENT l'un des codes de consignes listés plus haut (ex: F-03, D-04, T-01), ou une chaîne vide. N'invente JAMAIS un code.
@@ -400,7 +421,7 @@ Traite chaque code comme un nom propre que tu ne lis pas : recopie-le exactement
 // ligne ou d'extrait), ni les passages en arabe (numéros de décisions et de dossiers,
 // dont l'affichage dépend des espaces autour des lettres arabes).
 export function horsRapport(c, text, docType) {
-  if (docType !== 'rapport' || !c) return false;
+  if ((docType !== 'rapport' && docType !== 'fiche') || !c) return false;
   if (/[\u0600-\u06FF]/.test(c.original || '')) return true;
   const sansEsp = x => String(x || '').replace(/[\s\u00a0\u202f\u2009]+/g, '');
   if (sansEsp(c.original) !== sansEsp(c.suggested)) return false;
@@ -455,6 +476,19 @@ export const REGLES_RAPPORT = [
     regex: [{ find: '(?<![Ii]l )\\bsera procédé(?![a-zà-ÿ])', replace: 'il sera procédé', flags: 'g', label: 'sera procédé -> il sera procédé' }] },
 ];
 
+// Fiches de synthèse : règles des rapports, plus guillemets, « prise de contrôle » et « août ».
+export const REGLES_FICHE = REGLES_RAPPORT.map(r => ({ ...r, doctype: 'fiche' })).concat([
+  { code: 'FI-04', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Espaces des guillemets', text: "Une espace après « et avant ».",
+    regex: [
+      { find: '«([^\\s«»])', replace: '« $1', flags: 'g', label: 'espace après «' },
+      { find: '([^\\s«»])»', replace: '$1 »', flags: 'g', label: 'espace avant »' },
+    ] },
+  { code: 'FI-05', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Prise de contrôle', text: "« prise de contrôle exclusif / conjoint », jamais « prise du contrôle ».",
+    regex: [{ find: '([Pp])rise du (contrôle (?:exclusif|conjoint))', replace: '$1rise de $2', flags: 'g', label: 'prise du contrôle -> prise de contrôle' }] },
+  { code: 'FI-06', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Mois d\'août', text: "« août » avec son accent.",
+    regex: [{ find: '(?<![A-Za-zÀ-ÿ])([Aa])out(?![A-Za-zÀ-ÿ])', replace: '$1oût', flags: 'g', label: 'aout -> août' }] },
+]);
+
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -470,7 +504,8 @@ export default async function handler(req, res) {
   const { text, opts, dates, envoi } = body;
   const verifierEnLigne = isLetter(body.docType) && body.verifierEnLigne !== false;
   const docType = body.docType || 'cp_fr';
-  const consignes = docType === 'rapport' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_RAPPORT) : body.consignes;
+  const consignes = docType === 'rapport' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_RAPPORT)
+    : docType === 'fiche' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_FICHE) : body.consignes;
   if (!text || typeof text !== 'string') {
     return res.status(400).json({ error: "Champ 'text' manquant ou invalide." });
   }
@@ -492,7 +527,7 @@ export default async function handler(req, res) {
       // Rapports : modèle de la relecture de langue au choix (Opus 5.5 par défaut depuis
       // l'essai CVC/IFF du 13/11 : plus de fautes relevées que Sonnet, aucune correction
       // fautive ; Haiku 5.5 n'avait relevé qu'une faute sur six sur Kenta).
-      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' ? 'claude-opus-5-5' : body.modele }),
+      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' || docType === 'fiche' ? 'claude-opus-5-5' : body.modele }),
       verifierEnLigne ? verifyEntities({ apiKey, text, docType, envoi }) : Promise.resolve(null),
     ]);
 
