@@ -104,7 +104,7 @@ Relève :
 Les lignes « combinée » ou « total » des tableaux, les conversions au taux de change indiqué dans la fiche et les unités manifestement fausses (« 35 000 000 millions ») sont déjà contrôlées automatiquement : ne les relève pas une seconde fois, sauf pour une incohérence avec un autre passage.
 3. OMISSIONS (au plus ${MAX_PAR_TYPE.omission}) : une information attendue dans une fiche qui manque : chiffre d'affaires mondial ou au Maroc d'une partie, ou l'exercice auquel il se rapporte ; actionnariat de la cible ; forme juridique, droit applicable ou immatriculation d'une partie ; marché géographique ; part de marché d'une partie sur le marché concerné ; date de réalisation prévue.
 4. CONCLUSION : une phrase de l'appréciation inachevée ou sans verbe, dont on ne comprend pas la conclusion ; en procédure accélérée-simplifiée, un avis qui ne répond pas à la demande formulée en tête de fiche. L'absence d'avis final et un objet de l'opération recopié du titre du communiqué sont déjà contrôlés automatiquement.
-Pour les omissions et la conclusion : gravité « a_verifier » et une seule phrase simple qui oriente le lecteur, par exemple « Le chiffre d'affaires de la cible au Maroc pour 2025 n'est pas indiqué. »
+Pour les omissions et la conclusion : gravité « a_verifier » et une seule phrase courte, par exemple « Il manque le chiffre d'affaires de la cible au Maroc pour 2025. »
 
 Ne relève PAS : la langue, le style, la mise en forme, l'écriture des nombres ; les points que le rapporteur laisse ouverts ou signale lui-même comme à vérifier ; l'appréciation concurrentielle elle-même.
 
@@ -112,7 +112,12 @@ Méthode :
 - Lis toute la fiche avant de conclure. Ne t'appuie que sur son texte ; refais les calculs toi-même.
 - Une observation par problème. Au plus ${MAX_OBS_FICHE} observations : d'abord les contradictions et les chiffres, les plus graves en tête ; zéro si la fiche est cohérente.
 - « extrait » : recopie EXACTEMENT un passage de la fiche (20 à 200 caractères, un seul paragraphe), sans corriger son orthographe ni sa ponctuation : il sert à placer le commentaire dans le fichier Word. Pour une omission, c'est le passage où l'information aurait dû figurer. « extrait_lie » : le passage en contradiction avec le premier, recopié de même, sinon une chaîne vide.
-- « observation » : une à deux phrases, factuelles, avec le calcul quand il y en a un. Les montants s'écrivent en entier, sans abréviation ni arrondi.
+- « observation » : c'est le commentaire qu'un supérieur bienveillant écrit dans la marge de la fiche d'un collègue. Bref : une phrase, deux au plus, 30 mots au maximum. Direct et poli, vouvoiement s'il s'adresse au rapporteur, sans formule administrative (« Il convient de », « Il y a lieu de », « Il est relevé que ») ni vocabulaire de relecture (« observation », « incohérence constatée »). Il dit ce qui ne va pas et, si c'est utile, ce qu'il faut faire, ou pose la question (« Lequel est le bon ? »). Le calcul tient en quelques mots. Si le problème oppose deux passages, dis-le simplement (« plus haut, 12 % »). Les montants s'écrivent en entier, sans abréviation ni arrondi.
+  Exemples du ton attendu :
+  « 50,997 + 48,998 + 0,001 = 99,996 %, pas 100 %. Il manque une participation ? »
+  « Majorel Africa SA est l'acquéreur : pourquoi la citer parmi ses filiales ? »
+  « Il manque le chiffre d'affaires de la cible au Maroc. »
+  « La phrase s'arrête sans verbe : que vouliez-vous conclure ? »
 Termine en appelant l'outil ${COHERENCE_TOOL_FICHE.name}.`;
 
 function setCors(res) {

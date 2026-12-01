@@ -849,7 +849,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
           date,
           comments: obsGardees.map(o => ({
             extrait: o.extrait,
-            texte: `[${o.gravite === "importante" ? "Important" : "À vérifier"} · ${CAT_OBS[o.categorie] || "Observation"}] ${o.observation}` + (o.extrait_lie ? `\nPassage lié : « ${o.extrait_lie} »` : ""),
+            // Fiches : le commentaire se lit comme une remarque manuscrite, sans étiquette de relecture.
+            texte: cfg.fiche ? o.observation
+              : `[${o.gravite === "importante" ? "Important" : "À vérifier"} · ${CAT_OBS[o.categorie] || "Observation"}] ${o.observation}` + (o.extrait_lie ? `\nPassage lié : « ${o.extrait_lie} »` : ""),
           })),
         });
         zip.file("word/document.xml", out.documentXml);

@@ -54,13 +54,15 @@ test('chiffres : ligne combinée, conversion au mauvais taux, unité invraisembl
   })) });
   const textes = r.observations.map(o => o.observation);
   // 0,4 % + 8,30 % = 8,70 % et non 8,9 % ; la colonne 2024 est juste.
-  assert.ok(textes.some(t => /S1 2025.*0,4 % \+ 8,30 % font 8,70 %, la fiche indique 8,9 %/.test(t)), textes.join('\n'));
-  assert.ok(!textes.some(t => /colonne « 2024 »/.test(t)));
+  assert.ok(textes.some(t => /^S1 2025 : 0,4 % \+ 8,30 % = 8,70 %, pas 8,9 %\. À corriger\.$/.test(t)), textes.join('\n'));
+  assert.ok(!textes.some(t => /^2024 :/.test(t)));
   // 39 153 660 000 / 4 260 000 000 = 9,191, alors que la fiche retient 10,756.
-  assert.ok(textes.some(t => /taux de 9,191 dirhams pour 1 euro.*10,756/.test(t)));
+  assert.ok(textes.some(t => /^Converti à 9,191, alors que la fiche retient 10,756 dirhams pour 1 euro \(cela donnerait 45 820 560 000 dirhams\)\. Quel taux retenir \?$/.test(t)), textes.join('\n'));
   assert.ok(!textes.some(t => /20 242 322/.test(t)));
   // 144 708 millions signalé, 10 209 millions non.
-  assert.ok(textes.some(t => /« 144 708 millions » correspond à 144 708 000 000 dirhams/.test(t)));
+  assert.ok(textes.some(t => /^144 708 millions, cela fait 144 708 000 000 dirhams : l'unité paraît fausse, merci de vérifier\.$/.test(t)));
+  // Ton d'un commentaire en marge : bref, sans formule administrative.
+  textes.forEach(t => { assert.ok(t.split(/\s+/).length <= 30, t); assert.ok(!/Il convient|Il y a lieu|observation/i.test(t), t); });
   assert.ok(!textes.some(t => /10 209/.test(t)));
   // Chaque observation s'ancre sur un passage réel de la fiche.
   const f = lireFiche(doc(ENTETE, LIGNES([''])));
@@ -75,7 +77,7 @@ test('en-tête : numéro et date corrigés, date de notification comparée', () 
   assert.ok(!r.observations.some(o => o.categorie === 'dates'));
   const autre = ENTETE.map(t => t.replace('6 août 2026', '8 août 2026'));
   const r2 = controlesFiche({ documentXml: doc(autre, LIGNES(['Avis favorable pour la procédure accélérée.'])) });
-  assert.ok(r2.observations.some(o => o.categorie === 'dates' && /6 août 2026\) diffère.*\(8 août 2026\)/.test(o.observation)));
+  assert.ok(r2.observations.some(o => o.categorie === 'dates' && o.observation === 'Enregistrée le 6 août, mais la lettre de notification est datée du 8 août. Laquelle est la bonne ?'));
 });
 
 test('pourcentages : forme majoritaire de la fiche ; nombres sous deux formes signalés', () => {
@@ -90,7 +92,7 @@ test('pourcentages : forme majoritaire de la fiche ; nombres sous deux formes si
 
 test('modèle de fiche : avis final, rubriques, acquéreur et cible', () => {
   const sansAvis = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Absence d’effets horizontaux.', 'Le closing interviendra après l’autorisation du Conseil.'])) });
-  assert.ok(sansAvis.observations.some(o => o.categorie === 'conclusion' && /procédure accélérée demandée/.test(o.observation) && o.extrait.startsWith('Le closing')));
+  assert.ok(sansAvis.observations.some(o => o.categorie === 'conclusion' && /^Il manque l'avis sur la procédure accélérée demandée/.test(o.observation) && o.extrait.startsWith('Le closing')));
   const avecAvis = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Absence d’effets horizontaux.', 'Avis favorable pour la procédure accélérée, sous réserve des vérifications ci-dessus.'])) });
   assert.ok(!avecAvis.observations.some(o => o.categorie === 'conclusion'));
   assert.ok(!avecAvis.avertissements.some(a => /cible|acquéreur|Rubrique/.test(a.message)), avecAvis.avertissements.map(a => a.message).join('\n'));
@@ -169,7 +171,7 @@ test('procédure normale : pas d\'avis attendu ; objet recopié du titre du comm
   const r = controlesFiche({ documentXml: doc(entete, lignes) });
   assert.equal(r.procedure, 'normale');
   assert.ok(!r.observations.some(o => o.categorie === 'conclusion'));
-  assert.ok(r.observations.some(o => /reprend le titre du communiqué/.test(o.observation) && o.extrait.startsWith('Communiqué du Conseil')));
+  assert.ok(r.observations.some(o => /^L'objet reprend le titre du communiqué\. Merci de décrire l'opération elle-même/.test(o.observation) && o.extrait.startsWith('Communiqué du Conseil')));
   assert.ok(!r.corrections.some(c => /FI-0[12]/.test(c.code)));
   assert.equal(controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable.'])) }).procedure, 'acceleree');
 });

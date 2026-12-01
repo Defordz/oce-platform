@@ -16,6 +16,8 @@
 //
 // Sorties : observations (commentaires Word), corrections (suivi des modifications),
 // avertissements (affichés dans la plateforme seulement).
+// Les observations sont rédigées comme le commentaire d'un supérieur dans la marge :
+// une phrase brève et directe, le calcul en quelques mots, une question si besoin.
 
 const decodeXml = s => String(s).replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|lt|gt|quot|apos|amp);/g, (m, h, d) => (h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ({ '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' })[m]));
 // Même lecture que le moteur Word : texte des balises <w:t>, bout à bout.
@@ -133,7 +135,7 @@ function controleModele({ principal, entete }) {
     const avis = paras.some(p => /^avis\b/i.test(p) || /\bavis (?:favorable|défavorable|réservé)/i.test(p));
     if (paras.length && !avis) obs.push({
       categorie: 'conclusion', gravite: 'a_verifier', source: 'regle', extrait: paras[paras.length - 1].slice(0, 200), extrait_lie: '',
-      observation: "L'appréciation ne se termine pas par l'avis du rapporteur sur la procédure accélérée demandée (par exemple « Avis favorable pour la procédure accélérée »).",
+      observation: "Il manque l'avis sur la procédure accélérée demandée (« Avis favorable pour la procédure accélérée »).",
     });
   }
   // Objet de l'opération recopié du titre du communiqué.
@@ -141,7 +143,7 @@ function controleModele({ principal, entete }) {
   const texteObjet = objet ? objet.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean)[0] || '' : '';
   if (/^Communiqué du Conseil/i.test(texteObjet)) obs.push({
     categorie: 'contradiction', gravite: 'a_verifier', source: 'regle', extrait: texteObjet.slice(0, 120), extrait_lie: '',
-    observation: "L'objet de l'opération reprend le titre du communiqué (« Communiqué du Conseil… relatif au projet… ») : il décrit d'ordinaire l'opération elle-même (« La prise par la société … du contrôle … de la société … »).",
+    observation: "L'objet reprend le titre du communiqué. Merci de décrire l'opération elle-même (« La prise par la société … du contrôle … de la société … »).",
   });
   return { obs, avert };
 }
@@ -184,7 +186,7 @@ function controleEntete({ entete }) {
     const a = lireDate(pDate.replace(/^[^:]*:/, '')), b = lireDate(pNotif.replace(/^.*en date du/i, ''));
     if (a && b && (a.j !== b.j || a.m !== b.m || a.a !== b.a)) obs.push({
       categorie: 'dates', gravite: 'a_verifier', source: 'regle', extrait: pDate.trim().slice(0, 200), extrait_lie: b.texte,
-      observation: `La date d'enregistrement (${a.j} ${MOIS_OK[a.m]} ${a.a}) diffère de la date de la lettre de notification (${b.j} ${MOIS_OK[b.m]} ${b.a}).`,
+      observation: `Enregistrée le ${a.j} ${MOIS_OK[a.m]}, mais la lettre de notification est datée du ${b.j} ${MOIS_OK[b.m]}${a.a !== b.a ? ` ${b.a}` : ''}. Laquelle est la bonne ?`,
     });
   }
   return { obs, corr };
@@ -215,10 +217,11 @@ function controleCumuls({ tableaux, paragraphes }) {
         const v = lireNombre(cible[1]);
         if (Math.abs(somme - v) <= tol) continue;
         const u = pct ? ' %' : '';
-        const repris = texte.split(cible[0].trim()).length - 1 > 1;
+        // Même chiffre cité ailleurs (l'espace avant « % » peut différer).
+        const repris = (texte.match(new RegExp(`(?<![\\d,])${cible[1].replace(/[.,]/g, m => '\\' + m).replace(/[ \u00a0\u202f]/g, ESP)}${pct ? `${ESP}?%` : '(?![\\d,])'}`, 'g')) || []).length > 1;
         obs.push({
           categorie: 'chiffres', gravite: 'importante', source: 'regle', extrait: row[0].slice(0, 200), extrait_lie: '',
-          observation: `${row[0]}${rows[0][j] ? `, colonne « ${rows[0][j]} »` : ''} : ${termes.map(m => m[1] + u).join(' + ')} font ${fmtNombre(somme, dec)}${u}, la fiche indique ${cible[1]}${u}.${repris ? ' Le même chiffre est repris ailleurs dans la fiche.' : ''}`,
+          observation: `${rows[0][j] ? `${rows[0][j]} : ` : ''}${termes.map(m => m[1] + u).join(' + ')} = ${fmtNombre(somme, dec)}${u}, pas ${cible[1]}${u}. ${repris ? 'À corriger ici et là où le chiffre est repris.' : 'À corriger.'}`,
         });
       }
     });
@@ -254,13 +257,13 @@ function controleConversions({ paragraphes }) {
       if (Math.abs(c.r / ref.v - 1) <= tol) continue;
       obs.push({
         categorie: 'chiffres', gravite: 'a_verifier', source: 'regle', extrait: c.extrait.slice(0, 200), extrait_lie: '',
-        observation: `Conversion faite au taux de ${tx(c.r)} dirhams pour 1 ${c.d}, alors que la fiche retient ailleurs 1 ${c.d} = ${ref.texte} dirhams : au taux de la fiche, le montant serait de ${fmtNombre(Math.round(c.x * ref.v))} dirhams. Vérifier le taux appliqué (date de référence différente ?).`,
+        observation: `Converti à ${tx(c.r)}, alors que la fiche retient ${ref.texte} dirhams pour 1 ${c.d} (cela donnerait ${fmtNombre(Math.round(c.x * ref.v))} dirhams). Quel taux retenir ?`,
       });
     } else {
       const autre = conv.find(o => o !== c && o.d === c.d && !o.environ && !c.environ && Math.abs(o.r / c.r - 1) > 0.01);
       if (autre && conv.indexOf(autre) < conv.indexOf(c)) obs.push({
         categorie: 'chiffres', gravite: 'a_verifier', source: 'regle', extrait: c.extrait.slice(0, 200), extrait_lie: autre.extrait.slice(0, 200),
-        observation: `Deux conversions de ${c.d}s en dirhams n'utilisent pas le même taux : ${tx(c.r)} ici, ${tx(autre.r)} dans le passage lié.`,
+        observation: `Deux taux pour le ${c.d} : ${tx(c.r)} ici, ${tx(autre.r)} plus haut. Lequel retenir ?`,
       });
     }
   }
@@ -278,7 +281,7 @@ function controleUnites({ paragraphes }) {
     const total = v * MULT[u];
     obs.push({
       categorie: 'chiffres', gravite: 'importante', source: 'regle', extrait: p.trim().slice(Math.max(0, p.trim().indexOf(m[0]) - 60), p.trim().indexOf(m[0]) + m[0].length).trim(), extrait_lie: '',
-      observation: `« ${m[1]} ${m[2]} » correspond à ${fmtNombre(total)} ${m[3].replace(/[.;,]$/, '')} : le montant ou l'unité est à vérifier.`,
+      observation: `${m[1]} ${m[2]}, cela fait ${fmtNombre(total)} ${m[3].replace(/[.;,]$/, '')} : l'unité paraît fausse, merci de vérifier.`,
     });
   }
   return obs;
