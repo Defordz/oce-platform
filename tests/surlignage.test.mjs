@@ -79,3 +79,13 @@ test('appel de cohérence : surlignage demandé, passages recalés et filtrés',
   assert.ok(!('surlignages' in sent.tools[0].input_schema.properties));
   assert.deepEqual(res.body.surlignages, []);
 });
+
+test('séquence précédée du repère de saut de page : coupée aux bornes, repère gardé une fois', () => {
+  const doc = '<w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:lastRenderedPageBreak/><w:t>Elle est active dans la fabrication, presque exclusivement pour les véhicules.</w:t></w:r></w:p></w:body>';
+  const r = surligner(doc, ['active dans la fabrication']);
+  assert.equal(r.poses, 1);
+  assert.equal((r.xml.match(/<w:lastRenderedPageBreak\/>/g) || []).length, 1);
+  assert.ok(r.xml.indexOf('<w:lastRenderedPageBreak/>') < r.xml.indexOf('Elle est '));
+  const surligne = [...r.xml.matchAll(/<w:r>(<w:rPr>[\s\S]*?<\/w:rPr>)[\s\S]*?<w:t[^>]*>([^<]*)<\/w:t><\/w:r>/g)].filter(m => /highlight/.test(m[1])).map(m => m[2]);
+  assert.deepEqual(surligne, ['active dans la fabrication']);
+});

@@ -50,15 +50,17 @@ function surlignerParagraphe(p, marques, couleur) {
     if (!texte || !marques.slice(debut, pos).some(Boolean)) return run;
     const rPr = (inner.match(/^\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/) || [])[1] || '';
     const reste = inner.slice(inner.indexOf(rPr) + rPr.length);
-    // Séquence simple (un seul <w:t>) : coupée aux bornes du passage. Sinon (tabulation, saut,
-    // plusieurs textes) : surlignée en entier.
-    if (!/^\s*<w:t(?:\s[^>]*)?>[^<]*<\/w:t>\s*$/.test(reste)) return `<w:r${attrs}>${avecSurlignage(rPr, couleur)}${reste}</w:r>`;
+    // Séquence simple (un seul <w:t>, éventuellement précédé du repère de saut de page laissé
+    // par Word, <w:lastRenderedPageBreak/>) : coupée aux bornes du passage, le repère restant
+    // dans le premier morceau. Sinon (tabulation, saut, plusieurs textes) : surlignée en entier.
+    const simple = reste.match(/^\s*((?:<w:lastRenderedPageBreak\/>\s*)*)<w:t(?:\s[^>]*)?>[^<]*<\/w:t>\s*$/);
+    if (!simple) return `<w:r${attrs}>${avecSurlignage(rPr, couleur)}${reste}</w:r>`;
     let out = '', i = 0;
     while (i < texte.length) {
       const on = !!marques[debut + i];
       let j = i;
       while (j < texte.length && !!marques[debut + j] === on) j++;
-      out += `<w:r${attrs}>${on ? avecSurlignage(rPr, couleur) : rPr}<w:t xml:space="preserve">${escXml(texte.slice(i, j))}</w:t></w:r>`;
+      out += `<w:r${attrs}>${on ? avecSurlignage(rPr, couleur) : rPr}${i === 0 ? simple[1].trim() : ''}<w:t xml:space="preserve">${escXml(texte.slice(i, j))}</w:t></w:r>`;
       i = j;
     }
     return out;
