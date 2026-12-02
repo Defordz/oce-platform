@@ -128,11 +128,12 @@ function controleModele({ principal, entete }) {
   const ent = lignes.filter(l => /entreprises concernees/.test(l.libelle)).map(l => sansAccents(l.cellules.slice(1).flatMap(parasDe).join(' ')));
   if (principal.length && ent.length && !ent.some(t => /acquereur/.test(t))) avert.push({ kind: 'fiche', message: "La présentation de l'acquéreur n'a pas été trouvée dans « Les entreprises concernées »." });
   if (principal.length && ent.length && !ent.some(t => /\bcible\b/.test(t))) avert.push({ kind: 'fiche', message: "La présentation de la cible n'a pas été trouvée dans « Les entreprises concernées »." });
-  // Procédure accélérée-simplifiée demandée (mention en tête de fiche) : l'appréciation se clôt
-  // par l'avis du rapporteur sur cette demande. Procédure normale : pas d'avis attendu.
+  // Procédure accélérée-simplifiée demandée (en tête de fiche ou dans l'appréciation) :
+  // l'appréciation se clôt par l'avis du rapporteur sur cette demande. Procédure normale :
+  // pas d'avis attendu.
   const appr = lignes.find(l => /^appreciation preliminaire/.test(l.libelle));
-  if (appr && procedureDe(entete) === 'acceleree') {
-    const paras = appr.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean);
+  const paras = appr ? appr.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean) : [];
+  if (appr && procedureDe(entete, paras) === 'acceleree') {
     const avis = paras.some(p => /^avis\b/i.test(p) || /\bavis (?:favorable|défavorable|réservé)/i.test(p));
     if (paras.length && !avis) obs.push({
       categorie: 'conclusion', gravite: 'a_verifier', source: 'regle', extrait: paras[paras.length - 1].slice(0, 200), extrait_lie: '',
@@ -149,8 +150,13 @@ function controleModele({ principal, entete }) {
   return { obs, avert };
 }
 
-// Procédure : accélérée-simplifiée si la demande figure en tête de fiche, normale sinon.
-export const procedureDe = entete => (entete.some(p => /procédure accélérée/i.test(p)) ? 'acceleree' : 'normale');
+// Procédure : accélérée-simplifiée si la demande figure en tête de fiche (« Procédure accélérée »,
+// « demande de procédure accélérée-simplifiée ») ou si l'appréciation indique que la partie
+// notifiante la sollicite (« sollicite l'application de la procédure simplifiée prévue à
+// l'article 9 bis du Décret »). Normale sinon.
+const RE_DEMANDE = /(?:sollicit|demand)[^.]{0,80}procédure (?:accélérée|simplifiée)/i;
+export const procedureDe = (entete, autres = []) => (
+  entete.some(p => /procédure (?:accélérée|simplifiée)/i.test(p)) || autres.some(p => RE_DEMANDE.test(p)) ? 'acceleree' : 'normale');
 
 // --- 2. En-tête ---
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -170,9 +176,8 @@ function controleEntete({ entete }) {
       const bon = `${n[3]}/OCE/${n[4]}`;
       if (n[2] !== bon) corr.push({ original: n[1] + n[2], suggested: n[1] + bon, reason: "Numéro d'enregistrement au format « 159/OCE/26 » : sans point ni espace parasites.", type: 'forme', code: 'FI-01' });
     }
-    // « n°/ع.ت.إ/2026 218 » : le numéro est tombé après l'année → « n° 218/ع.ت.إ/2026 ».
-    const ar = new RegExp(`n°${ESP}*\\/${ESP}*(ع\\.ت\\.إ)${ESP}*\\/${ESP}*(\\d{4})${ESP}+(\\d{1,4})(?!\\d)`).exec(p);
-    if (ar) corr.push({ original: ar[0], suggested: `n° ${ar[3]}/${ar[1]}/${ar[2]}`, reason: "Numéro d'enregistrement : le numéro se place avant « /ع.ت.إ/ » (« 218/ع.ت.إ/2026 »).", type: 'forme', code: 'FI-01' });
+    // Numéro en arabe (« 089/ع.ت.إ/2026 ») : l'ordre affiché dépend du sens d'écriture des
+    // séquences et diffère de l'ordre enregistré ; aucune correction automatique.
     // « Date d'enregistrement : 06/ aout / 2026 » → « 06 / août / 2026 » (format des fiches, jour sur deux chiffres).
     const d = new RegExp(`(Date d.enregistrement${ESP}*:${ESP}*)(\\d{1,2}${ESP}*\\/${ESP}*[A-Za-zÀ-ÿ]+${ESP}*\\/${ESP}*\\d{4})`).exec(p);
     if (d) {
@@ -417,5 +422,5 @@ export function controlesFiche({ documentXml, stylesXml = null, themeXml = null 
   ];
   const corrections = [...entete.corr, ...controlePourcentages(f), ...controleGuillemets(f)];
   const avertissements = [...modele.avert, ...controleFormats(f), ...controlePolices({ ...f, stylesXml, themeXml })];
-  return { observations, corrections, avertissements, procedure: procedureDe(f.entete), texte: f.paragraphes.join('\n') };
+  return { observations, corrections, avertissements, procedure: procedureDe(f.entete, f.paragraphes), texte: f.paragraphes.join('\n') };
 }

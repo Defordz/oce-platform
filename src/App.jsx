@@ -756,11 +756,12 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     // on les traite donc ici, directement sur le document brut. On ne touche pas
     // aux espaces insecables (\u00a0), typographiquement corrects en francais.
     const wsRuns = [];
-    { const wre = / {2,}/g; let wm; while ((wm = wre.exec(combined)) !== null) wsRuns.push({ a: wm.index + 1, b: wm.index + wm[0].length, ins: "", n: wm[0].length, debut: wm.index }); }
+    { const wre = relu ? /[ \u00a0]{2,}/g : / {2,}/g; let wm; while ((wm = wre.exec(combined)) !== null) wsRuns.push({ a: wm.index + 1, b: wm.index + wm[0].length, ins: "", n: wm[0].length, debut: wm.index }); }
     // Rapports : les suites d'espaces de mise en page (en bord de paragraphe, ou de trois
     // espaces et plus) ne sont pas des fautes ; seule une double espace entre deux mots l'est.
     // Rapports et fiches : les suites d'espaces de mise en page (en début ou en fin de ligne,
     // ou de trois espaces et plus, par exemple pour pousser « Rapporteur : » à droite) restent.
+    // Une espace suivie d'une espace insécable (« : \u00a00,9 ») se voit aussi comme une double espace.
     if (relu) {
       const t0 = combined.search(/\S/), t1 = combined.length - (combined.match(/\s*$/) || [""])[0].length;
       for (let k = wsRuns.length - 1; k >= 0; k--) { const w = wsRuns[k]; if (w.n !== 2 || t0 < 0 || w.debut < t0 || w.debut + w.n > t1) wsRuns.splice(k, 1); }

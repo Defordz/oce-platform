@@ -176,15 +176,30 @@ test('procédure normale : pas d\'avis attendu ; objet recopié du titre du comm
   assert.equal(controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable.'])) }).procedure, 'acceleree');
 });
 
-test('guillemets corrigés sur tout le passage ; numéro en arabe remis avant « /ع.ت.إ/ »', () => {
+test('guillemets corrigés sur tout le passage ; numéro en arabe laissé tel quel (ordre d’affichage)', () => {
   const entete = ['Fiche de synthèse de l’opération de concentration économique',
     'Enregistrement au Secrétariat Général du Conseil de la concurrence : n°/ع.ت.إ/2026  218 du 17 novembre 2026', 'Procédure accélérée'];
   const lignes = LIGNES(['Avis favorable.']).map(l => (/^Objet/.test(l[0]) ? [l[0], 'Prise de contrôle de la société «Senior plc» par « Advent International, L.P.» et « Beta »'] : l));
   const r = controlesFiche({ documentXml: doc(entete, lignes) });
   const g = r.corrections.filter(c => c.code === 'FI-04');
   assert.deepEqual(g.map(c => [c.original, c.suggested]), [['«Senior plc»', '« Senior plc »'], ['« Advent International, L.P.»', '« Advent International, L.P. »']]);
-  assert.ok(r.corrections.some(c => c.code === 'FI-01' && c.original === 'n°/ع.ت.إ/2026  218' && c.suggested === 'n° 218/ع.ت.إ/2026'));
+  assert.ok(!r.corrections.some(c => c.code === 'FI-01'));
   assert.equal(r.procedure, 'acceleree');
+});
+
+test('procédure simplifiée sollicitée dans l’appréciation : avis du rapporteur attendu', () => {
+  const entete = ['Fiche de synthèse de l’opération de concentration économique', 'Rapporteur fictif',
+    'Numéro d’enregistrement : 2026/ع.ت.إ/221', 'Date d’enregistrement : 17 novembre 2026'];
+  const demande = 'La partie notifiante sollicite l\'application de la procédure simplifiée prévue à l\'article 9 bis du Décret pour le traitement de ce dossier de notification.';
+  const r = controlesFiche({ documentXml: doc(entete, LIGNES(['L’opération ne soulève pas de préoccupation.', demande])) });
+  assert.equal(r.procedure, 'acceleree');
+  assert.ok(r.observations.some(o => o.categorie === 'conclusion' && /^Il manque l'avis du rapporteur/.test(o.observation)));
+  assert.ok(!r.corrections.some(c => c.code === 'FI-01'));
+  const avecAvis = controlesFiche({ documentXml: doc(entete, LIGNES([demande, 'Avis favorable pour la procédure accélérée.'])) });
+  assert.ok(!avecAvis.observations.some(o => o.categorie === 'conclusion'));
+  // Une simple mention, sans demande, ne change pas la procédure.
+  const mention = controlesFiche({ documentXml: doc(entete, LIGNES(['L’opération ne relève pas de la procédure simplifiée.'])) });
+  assert.equal(mention.procedure, 'normale');
 });
 
 test('cohérence des fiches : le plus grave d\'abord, partie absente dite sans atténuation, manques regroupés', async () => {
