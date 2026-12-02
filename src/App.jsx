@@ -27,6 +27,7 @@ import JSZip from "jszip";
 import { addComments, footnoteTexts, normalize as normTexte } from "./wordComments.js";
 import { controlesChiffres, controleMemeFait, controleNoms } from "./chiffres.js";
 import { controlesFiche } from "./fiche.js";
+import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
@@ -125,6 +126,9 @@ const ICONES = {
 function Icon({ n, size = 16, stroke = 2, style }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink:0,...style}}>{ICONES[n]}</svg>;
 }
+
+// Fiches : éléments surlignés pour l'acquéreur et la cible, dans l'ordre de lecture.
+const ELEMENTS_FICHE = [["identite","Identité"],["droit","Droit applicable"],["groupe","Groupe"],["activite_monde","Activité dans le monde"],["activite_maroc","Activité au Maroc"],["filiales","Filiales et participations"],["ca_monde","CA dans le monde"],["ca_maroc","CA au Maroc"]];
 
 // Boutons de choix (Garder / Écarter) et boutons icônes (Accepter / Rejeter).
 const btnChoix = on => ({minHeight:34,padding:"0 14px",borderRadius:6,border:`1px solid ${on ? C.navy : C.border2}`,background:on ? C.navy : "#fff",color:on ? "#fff" : C.navy,fontSize: 13,fontWeight:500,cursor:"pointer"});
@@ -379,7 +383,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const [destinataire, setDestinataire] = useState("auto");
   const [categorie, setCategorie] = useState(null);
   // Rapports : deux relectures indépendantes, progression, observations de cohérence.
-  const [optsR, setOptsR] = useState({ langue: true, coherence: true });
+  const [optsR, setOptsR] = useState({ langue: true, coherence: true, surlignage: true });
+  // Fiches : passages essentiels (acquéreur, cible) à surligner en jaune dans le fichier relu.
+  const [surlignages, setSurlignages] = useState([]);
   const [progress, setProgress] = useState(null);
   const [observations, setObservations] = useState([]);
   const [obsStatus, setObsStatus] = useState({});
@@ -465,7 +471,8 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   // Rapport d'instruction : la langue est relue partie par partie (3 à la fois),
   // la cohérence sur le document entier, les deux en parallèle.
   const analyzeRapport = async text => {
-    if (!optsR.langue && !optsR.coherence) { setError("Choisissez au moins une relecture."); return; }
+    if (!optsR.langue && !optsR.coherence && !(cfg.fiche && optsR.surlignage)) { setError("Choisissez au moins une relecture."); return; }
+    setSurlignages([]);
     // Fiches de synthèse : pas de remplacement des noms (document de synthèse, comme un communiqué).
     const table = cfg.rapport && pseudoOn ? tablePseudo : null;
     if (table && table.collision) { setError("Le rapport contient déjà des crochets du type [SOC_1] : la pseudonymisation ne peut pas être appliquée sans risque. Décochez-la ou retirez ces crochets."); return; }
@@ -503,7 +510,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       res.flat().forEach(c => { const key = c.original + "\u0000" + c.suggested; if (!vu.has(key)) { vu.add(key); out.push(c); } });
       return out;
     })();
-    const coherence = optsR.coherence ? post("/api/coherence", { text: coder(texteCoherence), docType: cfg.defaultType, pseudonyme: !!table })
+    // Fiches : la cohérence et le surlignage de l'essentiel se demandent dans le même appel.
+    const surlignage = !!(cfg.fiche && optsR.surlignage);
+    const coherence = optsR.coherence || surlignage ? post("/api/coherence", { text: coder(texteCoherence), docType: cfg.defaultType, pseudonyme: !!table, coherence: optsR.coherence, surlignage })
       .then(d => { setProgress(p => ({ ...p, coherence: "terminée" })); return d; })
       .catch(e => { avert.push({ kind: "coherence", message: "Relecture de cohérence non effectuée : " + e.message }); setProgress(p => ({ ...p, coherence: "échec" })); return null; })
       : Promise.resolve(null);
@@ -562,6 +571,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     const obs = regles.map(r => ({ ...r, localise: true })).concat((coh ? coh.observations || [] : []).filter(o => !recoupe(o)));
     setCorrections(corr);
     setObservations(obs);
+    if (cfg.fiche) setSurlignages(coh && Array.isArray(coh.surlignages) ? coh.surlignages : []);
     setWarnings(avert);
     setScore(null);
     setSynthese([procedureFiche ? (procedureFiche === "acceleree" ? "Fiche en procédure accélérée-simplifiée (demande mentionnée en tête de fiche)." : "Fiche en procédure normale : aucun avis sur la procédure n'est attendu.") : "", optsR.langue ? (cfg.fiche ? `${corr.length} correction(s) de langue et de forme.` : `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).`) : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
@@ -816,13 +826,17 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const downloadWord = async () => {
     const accepted = corrections.filter((_, i) => statuses[i] !== "rejected");
     const obsGardees = observations.filter((_, i) => obsStatus[i] !== "rejected");
-    if (!accepted.length && !obsGardees.length) { setError("Aucune correction à télécharger."); return; }
+    if (!accepted.length && !obsGardees.length && !surlignages.length) { setError("Aucune correction à télécharger."); return; }
     if (!fileBytes) { setError("Chargez un fichier .docx pour utiliser cette fonctionnalité."); return; }
 
     try {
       setNotApplied([]); setControleFinal(null);
       const zip = await JSZip.loadAsync(fileBytes);
-      const docXml = await zip.file("word/document.xml").async("string");
+      const docOrigine = await zip.file("word/document.xml").async("string");
+      // Fiches : l'essentiel est surligné en jaune sur le document d'origine, avant les corrections
+      // suivies (le moteur garde la mise en forme). Le texte n'est pas modifié.
+      const marquage = cfg.fiche && surlignages.length ? surligner(docOrigine, surlignages.map(x => x.extrait)) : null;
+      const docXml = marquage ? marquage.xml : docOrigine;
       const date = new Date().toISOString().split(".")[0] + "Z";
       const changeId = [100];
 
@@ -871,11 +885,13 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         zip.file("[Content_Types].xml", out.contentTypesXml);
       }
       // Rapports : contrôle du fichier relu contre l'original (texte intact, noms remis, aucun code restant).
-      if (relu) setControleFinal(verifierFichierFinal({
-        docAvant: docXml, docApres: docFinal, notesAvant, notesApres: notesXml, commentsApres: commentsFinal, table: tableAnalyse,
+      if (relu) setControleFinal((v => (marquage ? { ...v, controles: v.controles.concat([{ ok: !marquage.nonTrouves.length,
+        libelle: `${marquage.poses} passage${marquage.poses > 1 ? "s" : ""} surligné${marquage.poses > 1 ? "s" : ""} en jaune sur ${surlignages.length}`,
+        detail: marquage.nonTrouves.length ? `Non retrouvé${marquage.nonTrouves.length > 1 ? "s" : ""} : « ${marquage.nonTrouves.slice(0, 3).join(" », « ")} »` : "" }]) } : v))(verifierFichierFinal({
+        docAvant: docOrigine, docApres: docFinal, notesAvant, notesApres: notesXml, commentsApres: commentsFinal, table: tableAnalyse,
         corrections: { retenues: accepted.length, appliquees: appliedFlags.filter(Boolean).length },
         commentaires: obsGardees.length ? { total: obsGardees.length, nonLocalises } : null, fiche: !!cfg.fiche,
-      }));
+      })));
       const blob = await zip.generateAsync({
         type: "blob",
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1081,7 +1097,8 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
 
           <Card>
             <SLabel>{cfg.rapport ? `${fileContent ? 3 : 2} · Relectures` : cfg.fiche ? "2 · Relectures" : "Options de correction"}</SLabel>
-            {relu && [["langue","Langue","Orthographe, grammaire, syntaxe, ponctuation · suivi des modifications"],["coherence","Cohérence",cfg.fiche ? "Chiffres et calculs, contradictions, omissions, modèle de fiche · commentaires Word" : "Contradictions de faits, erreurs de chiffres, renvois, omissions importantes · commentaires Word"]].map(([k,label,sub]) => (
+            {relu && [["langue","Langue","Orthographe, grammaire, syntaxe, ponctuation · suivi des modifications"],["coherence","Cohérence",cfg.fiche ? "Chiffres et calculs, contradictions, omissions, modèle de fiche · commentaires Word" : "Contradictions de faits, erreurs de chiffres, renvois, omissions importantes · commentaires Word"],
+              ...(cfg.fiche ? [["surlignage","Surlignage de l'essentiel","Acquéreur et cible : identité, droit applicable, groupe, activités, filiales, chiffres d'affaires · surligné en jaune"]] : [])].map(([k,label,sub]) => (
               <div key={k} onClick={() => setOptsR(o => ({...o,[k]:!o[k]}))} style={{display:"flex",alignItems:"center",gap:9,padding:"7px 10px",border:`1px solid ${optsR[k]?C.navy2:C.border}`,borderRadius:7,cursor:"pointer",background:optsR[k]?C.blueLight:"#fff",marginBottom:5,transition:"all .15s"}}>
                 <div style={{width:15,height:15,border:`1.5px solid ${optsR[k]?C.navy2:C.border2}`,borderRadius:4,background:optsR[k]?C.navy2:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                   {optsR[k] && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3 5.5L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round"/></svg>}
@@ -1206,6 +1223,33 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
                 ))}
                 <div style={{fontSize:11.5,color:C.text3,fontStyle:"italic",marginTop:2}}>Signalements pour relecture, sans correction automatique du fichier.</div>
               </Card>
+              )}
+
+              {cfg.fiche && surlignages.length > 0 && (
+                <Card>
+                  <h2 style={{...H2,marginBottom:4}}>Essentiel surligné ({surlignages.length})</h2>
+                  <p style={{fontSize: 13,color:C.text3,margin:"0 0 12px"}}>Ces passages sont surlignés en jaune dans la fiche relue, pour aller à l'essentiel.</p>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:16}}>
+                    {[["acquereur","Acquéreur"],["cible","Cible"]].map(([partie, titre]) => {
+                      const elements = ELEMENTS_FICHE.filter(([e]) => surlignages.some(x => x.partie === partie && x.element === e));
+                      const absents = ELEMENTS_FICHE.filter(([e]) => !surlignages.some(x => x.partie === partie && x.element === e));
+                      return (
+                        <div key={partie}>
+                          <div style={{fontSize: 13,fontWeight:600,color:C.navy,marginBottom:6}}>{titre}</div>
+                          {elements.map(([e, libelle]) => (
+                            <div key={e} style={{marginBottom:7}}>
+                              <div style={{fontSize: 11.5,fontWeight:600,letterSpacing:".04em",textTransform:"uppercase",color:C.text3}}>{libelle}</div>
+                              {surlignages.filter(x => x.partie === partie && x.element === e).map((x, i) => (
+                                <div key={i} style={{fontSize: 13.5,color:C.text,lineHeight:1.5,marginTop:2}}><mark style={{background:"#FFF176",color:"inherit",padding:"0 2px",borderRadius:2}}>{x.extrait}</mark></div>
+                              ))}
+                            </div>
+                          ))}
+                          {absents.length > 0 && <div style={{fontSize: 12.5,color:C.text3,marginTop:6}}>Non repéré dans la fiche : {absents.map(([, l]) => (l.startsWith("CA") ? l : l.charAt(0).toLowerCase() + l.slice(1))).join(", ")}.</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
               )}
 
               {relu && observations.length > 0 && (

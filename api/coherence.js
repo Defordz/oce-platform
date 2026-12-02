@@ -91,6 +91,37 @@ export const COHERENCE_TOOL_FICHE = {
   },
 };
 
+// Surlignage de l'essentiel (fiches) : passages à marquer en jaune dans le fichier Word,
+// pour l'acquéreur et pour la cible. Demandé dans le même appel que la cohérence.
+export const ELEMENTS_SURLIGNAGE = ['identite', 'droit', 'groupe', 'activite_monde', 'activite_maroc', 'filiales', 'ca_monde', 'ca_maroc'];
+const MAX_SURLIGNAGES = 60;
+// Propriété ajoutée à l'outil seulement quand le surlignage est demandé.
+export const PROP_SURLIGNAGES = {
+  type: 'array',
+  description: "Passages essentiels à surligner en jaune, pour l'acquéreur et pour la cible.",
+  items: {
+    type: 'object',
+    properties: {
+      partie: { type: 'string', enum: ['acquereur', 'cible'] },
+      element: { type: 'string', enum: ELEMENTS_SURLIGNAGE },
+      extrait: { type: 'string', description: 'Passage EXACT de la fiche, mot pour mot, dans UN SEUL paragraphe, le plus court qui porte l\'information (3 à 25 mots).' },
+    },
+    required: ['partie', 'element', 'extrait'],
+  },
+};
+export const SURLIGNAGE_FICHE = `
+
+SURLIGNAGE (aide à la lecture rapide) : la fiche sera remise au lecteur avec l'essentiel surligné en jaune. Dans « surlignages », relève, pour l'ACQUÉREUR (acquéreur direct et indirect, et, en cas de contrôle conjoint, l'actionnaire ou l'associé historique) et pour la CIBLE, les passages qui disent :
+- identite : qui est la société (sa dénomination et sa forme : « société anonyme », « société holding », « fonds d'investissement ») ;
+- droit : le droit applicable ou le pays d'immatriculation (« de droit néerlandais », « immatriculée au registre du commerce de Casablanca ») ;
+- groupe : le groupe auquel elle appartient ou qui la contrôle (« filiale du groupe Teleperformance », « détenue à 100 % par … ») ;
+- activite_monde : son activité dans le monde ;
+- activite_maroc : son activité au Maroc ;
+- filiales : ses filiales et participations, au Maroc en particulier (un passage par filiale : son nom, et son activité si elle tient en quelques mots) ;
+- ca_monde : son chiffre d'affaires dans le monde (montant et, s'il figure, l'exercice) ;
+- ca_maroc : son chiffre d'affaires au Maroc.
+Règles : recopie EXACTEMENT le texte de la fiche, dans un seul paragraphe ; prends le passage le plus court qui porte l'information (3 à 25 mots), pas la phrase entière quand une partie suffit (« société anonyme de droit marocain », « CA Maroc : 2 157 381 874,15 dirhams ») ; deux passages ne se chevauchent pas ; n'invente rien : si une information manque, ne renvoie rien pour elle (les omissions se signalent dans les observations). Au plus ${MAX_SURLIGNAGES} passages.`;
+
 export const SYSTEM_FICHE = `Tu relis, pour le Conseil de la concurrence du Maroc, une FICHE DE SYNTHÈSE d'une opération de concentration économique, établie par le ou les rapporteurs à partir du dossier de notification. Elle comprend un en-tête (rapporteur(s), numéro et date d'enregistrement) puis un tableau : objet de l'opération ; nature de l'opération ; entreprises concernées (acquéreur, et actionnaire ou associé historique en cas de contrôle conjoint : présentation, actionnariat, filiales au Maroc, chiffre d'affaires monde et Maroc ; cible : présentation, actionnariat, chiffre d'affaires) ; marchés concernés définis par les parties ; parts de marché des parties ; appréciation préliminaire du ou des rapporteurs.
 Deux procédures :
 - procédure ACCÉLÉRÉE-SIMPLIFIÉE : l'en-tête mentionne la demande formulée dans la lettre de notification, et l'appréciation se termine par l'avis du rapporteur sur cette demande (« Avis favorable pour la procédure accélérée ») ;
@@ -142,14 +173,21 @@ export default async function handler(req, res) {
   const full = String((req.body || {}).text || '');
   const pseudonyme = !!(req.body || {}).pseudonyme;
   const fiche = (req.body || {}).docType === 'fiche';
+  // Fiches : cohérence et/ou surlignage de l'essentiel, dans un seul appel.
+  const avecCoherence = !fiche || (req.body || {}).coherence !== false;
+  const avecSurlignage = fiche && !!(req.body || {}).surlignage;
   if (!full.trim()) return res.status(400).json({ error: 'Texte manquant.' });
   const text = full.slice(0, MAX_CHARS);
   const tronque = full.length > MAX_CHARS;
 
   try {
-    const out = await callStructured({ apiKey, system: fiche ? SYSTEM_FICHE : SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}${fiche ? 'FICHE DE SYNTHÈSE' : "RAPPORT D'INSTRUCTION"} :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: fiche ? COHERENCE_TOOL_FICHE : COHERENCE_TOOL, maxTokens: 12000, model: 'claude-opus-5-5' });
+    const systemFiche = SYSTEM_FICHE + (avecSurlignage ? SURLIGNAGE_FICHE : '') + (avecCoherence ? '' : "\n\nCette fois, ne relève AUCUNE observation (liste vide) : fais seulement le surlignage.");
+    const toolFiche = !avecSurlignage ? COHERENCE_TOOL_FICHE : { ...COHERENCE_TOOL_FICHE, input_schema: { ...COHERENCE_TOOL_FICHE.input_schema,
+      properties: { ...COHERENCE_TOOL_FICHE.input_schema.properties, surlignages: PROP_SURLIGNAGES },
+      required: [...COHERENCE_TOOL_FICHE.input_schema.required, 'surlignages'] } };
+    const out = await callStructured({ apiKey, system: fiche ? systemFiche : SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}${fiche ? 'FICHE DE SYNTHÈSE' : "RAPPORT D'INSTRUCTION"} :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: fiche ? toolFiche : COHERENCE_TOOL, maxTokens: 12000, model: 'claude-opus-5-5' });
     const parType = {};
-    const observations = (Array.isArray(out.observations) ? out.observations : [])
+    const observations = (avecCoherence && Array.isArray(out.observations) ? out.observations : [])
       .filter(o => o && o.observation && o.extrait)
       .filter(o => { const max = MAX_PAR_TYPE[o.categorie]; parType[o.categorie] = (parType[o.categorie] || 0) + 1; return !max || parType[o.categorie] <= max; })
       .slice(0, fiche ? MAX_OBS_FICHE : MAX_OBS)
@@ -161,8 +199,17 @@ export default async function handler(req, res) {
     // Contradictions et chiffres d'abord (les plus graves en tête), puis renvois et omissions.
     const ordre = { importante: 0, a_verifier: 1 }, rang = { contradiction: 0, chiffres: 0, renvoi: 1, conclusion: 1, omission: 2 };
     observations.sort((a, b) => (rang[a.categorie] ?? 0) - (rang[b.categorie] ?? 0) || ordre[a.gravite] - ordre[b.gravite]);
+    // Surlignage : passages recalés sur le texte de la fiche ; ceux qui n'y figurent pas sont écartés.
+    const vus = new Set();
+    const surlignages = !avecSurlignage ? [] : (Array.isArray(out.surlignages) ? out.surlignages : [])
+      .filter(x => x && x.extrait && ['acquereur', 'cible'].includes(x.partie) && ELEMENTS_SURLIGNAGE.includes(x.element))
+      .map(x => ({ partie: x.partie, element: x.element, extrait: realignOriginal(text, String(x.extrait).trim()) }))
+      .filter(x => x.extrait.length >= 2 && x.extrait.length <= 400 && text.includes(x.extrait))
+      .filter(x => { const k = `${x.partie}|${x.element}|${x.extrait}`; if (vus.has(k)) return false; vus.add(k); return true; })
+      .slice(0, MAX_SURLIGNAGES);
     return res.status(200).json({
       observations,
+      surlignages,
       synthese: out.synthese || '',
       appel: out._meta || null,
       cout: out._meta ? out._meta.cout : null,
