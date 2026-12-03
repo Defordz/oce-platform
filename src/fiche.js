@@ -161,6 +161,16 @@ const RE_DEMANDE = /(?:sollicit|demand)[^.]{0,80}procédure (?:accélérée|simp
 export const procedureDe = (entete, autres = []) => (
   entete.some(p => /procédure (?:accélérée|simplifiée)/i.test(p)) || autres.some(p => RE_DEMANDE.test(p)) ? 'acceleree' : 'normale');
 
+// Passage qui dit que la procédure accélérée-simplifiée est demandée, à surligner : en tête de
+// fiche (« demande de procédure accélérée-simplifiée »), sinon dans la fiche (« sollicite
+// l'application de la procédure simplifiée »). Chaîne vide en procédure normale.
+const RE_PASSAGE = /(?:(?:sollicit\w*|demande)[^.]{0,80}?)?procédure (?:accélérée|simplifiée)(?:[-‑ ]simplifiée)?/i;
+export function passageProcedure(entete, autres = []) {
+  for (const p of entete) { const m = p.match(RE_PASSAGE); if (m) return m[0]; }
+  for (const p of autres) { if (!RE_DEMANDE.test(p)) continue; const m = p.match(RE_PASSAGE); if (m) return m[0]; }
+  return '';
+}
+
 // --- 2. En-tête ---
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const MOIS_OK = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -425,7 +435,7 @@ export function controlesFiche({ documentXml, stylesXml = null, themeXml = null 
   ];
   const corrections = [...entete.corr, ...controlePourcentages(f), ...controleGuillemets(f)];
   const avertissements = [...modele.avert, ...controleFormats(f), ...controlePolices({ ...f, stylesXml, themeXml })];
-  return { observations, corrections, avertissements, procedure: procedureDe(f.entete, f.paragraphes), texte: f.paragraphes.join('\n'), ancres: modele.ancres };
+  return { observations, corrections, avertissements, procedure: procedureDe(f.entete, f.paragraphes), texte: f.paragraphes.join('\n'), ancres: { ...modele.ancres, procedure: passageProcedure(f.entete, f.paragraphes) } };
 }
 
 // Une omission relevée par le modèle et placée sur la nature de l'opération (une ligne de

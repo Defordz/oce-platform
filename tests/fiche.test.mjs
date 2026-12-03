@@ -220,3 +220,14 @@ test('omission placée sur la nature de l’opération : déplacée sur l’obje
   assert.equal(reancrerOmission({ ...date, categorie: 'contradiction' }, r.ancres).extrait, 'La prise de contrôle exclusif');
   assert.equal(reancrerOmission({ ...date, extrait: 'CA Maroc : 59 791 526,87 dirhams.' }, r.ancres).extrait, 'CA Maroc : 59 791 526,87 dirhams.');
 });
+
+test('passage de la procédure accélérée à surligner', async () => {
+  const { passageProcedure } = await import('../src/fiche.js');
+  assert.equal(passageProcedure(['Ce dossier a fait l’objet d’une demande de procédure accélérée-simplifiée formulée dans la lettre de notification en date du 5 août 2026']), 'demande de procédure accélérée-simplifiée');
+  assert.equal(passageProcedure(['Rapporteur fictif'], ['La partie notifiante sollicite l\'application de la procédure simplifiée prévue à l\'article 9 bis du Décret.']), 'sollicite l\'application de la procédure simplifiée');
+  assert.equal(passageProcedure(['Procédure accélérée']), 'Procédure accélérée');
+  assert.equal(passageProcedure(['Rapporteur fictif'], ['L’opération ne relève pas de la procédure simplifiée.', 'Avis favorable pour la procédure accélérée.']), '');
+  const r = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable pour la procédure accélérée.'])) });
+  assert.equal(r.procedure, 'acceleree');
+  assert.ok(r.ancres.procedure && /procédure accélérée/i.test(r.ancres.procedure));
+});

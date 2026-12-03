@@ -128,6 +128,7 @@ function Icon({ n, size = 16, stroke = 2, style }) {
 }
 
 // Fiches : éléments surlignés pour l'acquéreur et la cible, dans l'ordre de lecture.
+const ELEMENTS_OPERATION = [["procedure","Procédure accélérée"],["closing","Closing"]];
 const ELEMENTS_FICHE = [["identite","Identité"],["droit","Droit applicable"],["groupe","Groupe"],["activite_monde","Activité dans le monde"],["activite_maroc","Activité au Maroc"],["filiales","Filiales et participations"],["ca_monde","CA dans le monde"],["ca_maroc","CA au Maroc"]];
 
 // Boutons de choix (Garder / Écarter) et boutons icônes (Accepter / Rejeter).
@@ -577,7 +578,12 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     const obs = regles.map(r => ({ ...r, localise: true })).concat((coh ? coh.observations || [] : []).filter(o => !recoupe(o)).map(o => (cfg.fiche ? reancrerOmission(o, ancresFiche) : o)));
     setCorrections(corr);
     setObservations(obs);
-    if (cfg.fiche) setSurlignages(coh && Array.isArray(coh.surlignages) ? coh.surlignages : []);
+    if (cfg.fiche) {
+      // La demande de procédure accélérée est surlignée par la plateforme (passage repéré dans la fiche).
+      const proc = optsR.surlignage && procedureFiche === "acceleree" && ancresFiche && ancresFiche.procedure
+        ? [{ partie: "operation", element: "procedure", extrait: ancresFiche.procedure }] : [];
+      setSurlignages(proc.concat(coh && Array.isArray(coh.surlignages) ? coh.surlignages : []));
+    }
     setWarnings(avert);
     setScore(null);
     setSynthese([procedureFiche ? (procedureFiche === "acceleree" ? "Fiche en procédure accélérée-simplifiée (demande mentionnée dans la fiche)." : "Fiche en procédure normale : aucun avis sur la procédure n'est attendu.") : "", optsR.langue ? (cfg.fiche ? `${corr.length} correction(s) de langue et de forme.` : `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).`) : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
@@ -1106,7 +1112,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
           <Card>
             <SLabel>{cfg.rapport ? `${fileContent ? 3 : 2} · Relectures` : cfg.fiche ? "2 · Relectures" : "Options de correction"}</SLabel>
             {relu && [["langue","Langue","Orthographe, grammaire, syntaxe, ponctuation · suivi des modifications"],["coherence","Cohérence",cfg.fiche ? "Chiffres et calculs, contradictions, omissions, modèle de fiche · commentaires Word" : "Contradictions de faits, erreurs de chiffres, renvois, omissions importantes · commentaires Word"],
-              ...(cfg.fiche ? [["surlignage","Surlignage de l'essentiel","Acquéreur et cible : identité, droit applicable, groupe, activités, filiales, chiffres d'affaires · surligné en jaune"]] : [])].map(([k,label,sub]) => (
+              ...(cfg.fiche ? [["surlignage","Surlignage de l'essentiel","Procédure accélérée, closing ; acquéreur et cible : identité, droit applicable, groupe, activités, filiales, chiffres d'affaires · surligné en jaune"]] : [])].map(([k,label,sub]) => (
               <div key={k} onClick={() => setOptsR(o => ({...o,[k]:!o[k]}))} style={{display:"flex",alignItems:"center",gap:9,padding:"7px 10px",border:`1px solid ${optsR[k]?C.navy2:C.border}`,borderRadius:7,cursor:"pointer",background:optsR[k]?C.blueLight:"#fff",marginBottom:5,transition:"all .15s"}}>
                 <div style={{width:15,height:15,border:`1.5px solid ${optsR[k]?C.navy2:C.border2}`,borderRadius:4,background:optsR[k]?C.navy2:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                   {optsR[k] && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3 5.5L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round"/></svg>}
@@ -1238,9 +1244,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
                   <h2 style={{...H2,marginBottom:4}}>Essentiel surligné ({surlignages.length})</h2>
                   <p style={{fontSize: 13,color:C.text3,margin:"0 0 12px"}}>Ces passages sont surlignés en jaune dans la fiche relue, pour aller à l'essentiel.</p>
                   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:16}}>
-                    {[["acquereur","Acquéreur"],["cible","Cible"]].map(([partie, titre]) => {
-                      const elements = ELEMENTS_FICHE.filter(([e]) => surlignages.some(x => x.partie === partie && x.element === e));
-                      const absents = ELEMENTS_FICHE.filter(([e]) => !surlignages.some(x => x.partie === partie && x.element === e));
+                    {[["operation","Opération",ELEMENTS_OPERATION],["acquereur","Acquéreur",ELEMENTS_FICHE],["cible","Cible",ELEMENTS_FICHE]].map(([partie, titre, liste]) => {
+                      const elements = liste.filter(([e]) => surlignages.some(x => x.partie === partie && x.element === e));
+                      // Procédure normale : pas de demande à surligner, ce n'est pas un manque.
+                      const absents = liste.filter(([e]) => e !== "procedure" && !surlignages.some(x => x.partie === partie && x.element === e));
                       return (
                         <div key={partie}>
                           <div style={{fontSize: 13,fontWeight:600,color:C.navy,marginBottom:6}}>{titre}</div>

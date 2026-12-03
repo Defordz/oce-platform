@@ -49,7 +49,7 @@ test('séquence complexe (tabulation) : surlignée en entier ; rien demandé : d
 
 test('appel de cohérence : surlignage demandé, passages recalés et filtrés', async () => {
   process.env.ANTHROPIC_API_KEY = 'k';
-  const texteFiche = 'Acquéreur : Alpha SA est une société anonyme de droit marocain, filiale du groupe Beta.\nCA Maroc : 2 157 381 874,15 dirhams.\nCible : Gamma SARL, éditeur de logiciels.';
+  const texteFiche = 'Acquéreur : Alpha SA est une société anonyme de droit marocain, filiale du groupe Beta.\nCA Maroc : 2 157 381 874,15 dirhams.\nCible : Gamma SARL, éditeur de logiciels.\nLe closing interviendra à la levée des conditions suspensives.';
   let sent;
   const saved = globalThis.fetch;
   globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'rapport_coherence', input: {
@@ -61,6 +61,8 @@ test('appel de cohérence : surlignage demandé, passages recalés et filtrés',
       { partie: 'cible', element: 'activite_maroc', extrait: 'éditeur de logiciels' },
       { partie: 'cible', element: 'ca_monde', extrait: 'texte inventé absent de la fiche' },
       { partie: 'autre', element: 'droit', extrait: 'Gamma SARL' },
+      { partie: 'cible', element: 'closing', extrait: 'Le closing interviendra à la levée des conditions suspensives' },
+      { partie: 'operation', element: 'procedure', extrait: 'Gamma SARL' },
     ] } }] }) }; };
   const { default: handler, SURLIGNAGE_FICHE } = await import('../api/coherence.js');
   const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
@@ -68,12 +70,14 @@ test('appel de cohérence : surlignage demandé, passages recalés et filtrés',
   const system = Array.isArray(sent.system) ? sent.system.map(b => b.text).join('') : sent.system;
   assert.ok(system.includes(SURLIGNAGE_FICHE.trim().slice(0, 40)));
   assert.ok(sent.tools[0].input_schema.required.includes('surlignages'));
-  assert.deepEqual(res.body.surlignages.map(x => x.element), ['droit', 'groupe', 'ca_maroc', 'activite_maroc']);
+  assert.deepEqual(res.body.surlignages.map(x => x.element), ['droit', 'groupe', 'ca_maroc', 'activite_maroc', 'closing']);
+  assert.equal(res.body.surlignages[4].partie, 'operation', 'le closing relève de l’opération');
+  assert.ok(SURLIGNAGE_FICHE.includes('closing'));
   assert.equal(res.body.observations.length, 1);
   // Surlignage seul : aucune observation gardée ; sans surlignage, l'outil n'en parle pas.
   await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType: 'fiche', text: texteFiche, coherence: false, surlignage: true } }, res);
   assert.equal(res.body.observations.length, 0);
-  assert.equal(res.body.surlignages.length, 4);
+  assert.equal(res.body.surlignages.length, 5);
   await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType: 'fiche', text: texteFiche } }, res);
   globalThis.fetch = saved;
   assert.ok(!('surlignages' in sent.tools[0].input_schema.properties));

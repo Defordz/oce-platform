@@ -93,16 +93,17 @@ export const COHERENCE_TOOL_FICHE = {
 
 // Surlignage de l'essentiel (fiches) : passages à marquer en jaune dans le fichier Word,
 // pour l'acquéreur et pour la cible. Demandé dans le même appel que la cohérence.
-export const ELEMENTS_SURLIGNAGE = ['identite', 'droit', 'groupe', 'activite_monde', 'activite_maroc', 'filiales', 'ca_monde', 'ca_maroc'];
+export const ELEMENTS_SURLIGNAGE = ['identite', 'droit', 'groupe', 'activite_monde', 'activite_maroc', 'filiales', 'ca_monde', 'ca_maroc', 'closing'];
+// La procédure accélérée est surlignée par la plateforme elle-même (src/fiche.js), pas par le modèle.
 const MAX_SURLIGNAGES = 60;
 // Propriété ajoutée à l'outil seulement quand le surlignage est demandé.
 export const PROP_SURLIGNAGES = {
   type: 'array',
-  description: "Passages essentiels à surligner en jaune, pour l'acquéreur et pour la cible.",
+  description: "Passages essentiels à surligner en jaune : pour l'acquéreur, pour la cible, et le closing de l'opération.",
   items: {
     type: 'object',
     properties: {
-      partie: { type: 'string', enum: ['acquereur', 'cible'] },
+      partie: { type: 'string', enum: ['acquereur', 'cible', 'operation'] },
       element: { type: 'string', enum: ELEMENTS_SURLIGNAGE },
       extrait: { type: 'string', description: 'Passage EXACT de la fiche, mot pour mot, dans UN SEUL paragraphe, le plus court qui porte l\'information (3 à 25 mots).' },
     },
@@ -120,6 +121,9 @@ SURLIGNAGE (aide à la lecture rapide) : la fiche sera remise au lecteur avec l'
 - filiales : ses filiales et participations, au Maroc en particulier (un passage par filiale : son nom, et son activité si elle tient en quelques mots) ;
 - ca_monde : son chiffre d'affaires dans le monde (montant et, s'il figure, l'exercice) ;
 - ca_maroc : son chiffre d'affaires au Maroc.
+Pour l'OPÉRATION (partie « operation ») :
+- closing : la date de réalisation prévue de l'opération, ou ce qui la fixe (« fixe la date de réalisation au 14 octobre 2026 », « le closing interviendra à la levée des conditions suspensives »).
+La demande de procédure accélérée est surlignée automatiquement : ne la relève pas.
 Règles : recopie EXACTEMENT le texte de la fiche, dans un seul paragraphe ; prends le passage le plus court qui porte l'information (3 à 25 mots), pas la phrase entière quand une partie suffit (« société anonyme de droit marocain », « CA Maroc : 2 157 381 874,15 dirhams ») ; deux passages ne se chevauchent pas ; n'invente rien : si une information manque, ne renvoie rien pour elle (les omissions se signalent dans les observations). Au plus ${MAX_SURLIGNAGES} passages.`;
 
 export const SYSTEM_FICHE = `Tu relis, pour le Conseil de la concurrence du Maroc, une FICHE DE SYNTHÈSE d'une opération de concentration économique, établie par le ou les rapporteurs à partir du dossier de notification. Elle comprend un en-tête (rapporteur(s), numéro et date d'enregistrement) puis un tableau : objet de l'opération ; nature de l'opération ; entreprises concernées (acquéreur, et actionnaire ou associé historique en cas de contrôle conjoint : présentation, actionnariat, filiales au Maroc, chiffre d'affaires monde et Maroc ; cible : présentation, actionnariat, chiffre d'affaires) ; marchés concernés définis par les parties ; parts de marché des parties ; appréciation préliminaire du ou des rapporteurs.
@@ -202,8 +206,8 @@ export default async function handler(req, res) {
     // Surlignage : passages recalés sur le texte de la fiche ; ceux qui n'y figurent pas sont écartés.
     const vus = new Set();
     const surlignages = !avecSurlignage ? [] : (Array.isArray(out.surlignages) ? out.surlignages : [])
-      .filter(x => x && x.extrait && ['acquereur', 'cible'].includes(x.partie) && ELEMENTS_SURLIGNAGE.includes(x.element))
-      .map(x => ({ partie: x.partie, element: x.element, extrait: realignOriginal(text, String(x.extrait).trim()) }))
+      .filter(x => x && x.extrait && ['acquereur', 'cible', 'operation'].includes(x.partie) && ELEMENTS_SURLIGNAGE.includes(x.element))
+      .map(x => ({ partie: x.element === 'closing' ? 'operation' : x.partie, element: x.element, extrait: realignOriginal(text, String(x.extrait).trim()) }))
       .filter(x => x.extrait.length >= 2 && x.extrait.length <= 400 && text.includes(x.extrait))
       .filter(x => { const k = `${x.partie}|${x.element}|${x.extrait}`; if (vus.has(k)) return false; vus.add(k); return true; })
       .slice(0, MAX_SURLIGNAGES);
