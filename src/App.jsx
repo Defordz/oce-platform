@@ -26,7 +26,7 @@ const LOGO_CC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASsAAABRCAMAAAC9t
 import JSZip from "jszip";
 import { addComments, footnoteTexts, normalize as normTexte } from "./wordComments.js";
 import { controlesChiffres, controleMemeFait, controleNoms } from "./chiffres.js";
-import { controlesFiche } from "./fiche.js";
+import { controlesFiche, reancrerOmission } from "./fiche.js";
 import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
@@ -533,7 +533,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     if (coh && coh.avertissement) avert.push({ kind: "coherence", message: coh.avertissement });
     // Contrôles chiffrés sans modèle (totaux des tableaux, même fait cité avec deux chiffres) :
     // ils priment sur une observation du modèle qui porte sur le même passage.
-    let regles = [], correctionsFiche = [], procedureFiche = null;
+    let regles = [], correctionsFiche = [], procedureFiche = null, ancresFiche = null;
     if ((optsR.coherence || cfg.fiche) && fileBytes) {
       try {
         const z = await JSZip.loadAsync(fileBytes);
@@ -547,6 +547,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
           if (optsR.coherence) regles = f.observations.concat(controleMemeFait(texteLangue), controleNoms(texteLangue));
           if (optsR.langue) correctionsFiche = f.corrections;
           procedureFiche = f.procedure;
+          ancresFiche = f.ancres;
           avert.push(...f.avertissements);
         } else {
           // Contrôles sans modèle : chiffres (totaux, même fait, noms) et renvois (sommaire, numérotation des tableaux).
@@ -573,13 +574,13 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       const nr = grandsNombres(r.observation), no = grandsNombres(o.observation + " " + o.extrait);
       return [...nr].some(x => no.has(x));
     });
-    const obs = regles.map(r => ({ ...r, localise: true })).concat((coh ? coh.observations || [] : []).filter(o => !recoupe(o)));
+    const obs = regles.map(r => ({ ...r, localise: true })).concat((coh ? coh.observations || [] : []).filter(o => !recoupe(o)).map(o => (cfg.fiche ? reancrerOmission(o, ancresFiche) : o)));
     setCorrections(corr);
     setObservations(obs);
     if (cfg.fiche) setSurlignages(coh && Array.isArray(coh.surlignages) ? coh.surlignages : []);
     setWarnings(avert);
     setScore(null);
-    setSynthese([procedureFiche ? (procedureFiche === "acceleree" ? "Fiche en procédure accélérée-simplifiée (demande mentionnée en tête de fiche)." : "Fiche en procédure normale : aucun avis sur la procédure n'est attendu.") : "", optsR.langue ? (cfg.fiche ? `${corr.length} correction(s) de langue et de forme.` : `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).`) : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
+    setSynthese([procedureFiche ? (procedureFiche === "acceleree" ? "Fiche en procédure accélérée-simplifiée (demande mentionnée dans la fiche)." : "Fiche en procédure normale : aucun avis sur la procédure n'est attendu.") : "", optsR.langue ? (cfg.fiche ? `${corr.length} correction(s) de langue et de forme.` : `${corr.length} correction(s) de langue sur ${parts.length} partie(s) relue(s).`) : "", coh ? coh.synthese : ""].filter(Boolean).join(" "));
     setAppel(null);
     setCout({ langue: optsR.langue ? coutLangue : null, coherence: coh && coh.appel ? coh.appel.cout : null, modeleLangue: NOMS_MODELES[modeleLangue] });
     setHistory(h => [{ id: Date.now(), file: fileName || (cfg.fiche ? "Fiche" : "Rapport"), type: cfg.defaultType, corrections: corr.length, score: null, date: new Date().toLocaleDateString("fr-FR"), data: corr, synthese: `${obs.length} observation(s) de cohérence` }, ...h]);

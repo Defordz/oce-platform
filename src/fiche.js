@@ -147,7 +147,10 @@ function controleModele({ principal, entete }) {
     categorie: 'contradiction', gravite: 'a_verifier', source: 'regle', extrait: texteObjet.slice(0, 120), extrait_lie: '',
     observation: "L'objet reprend le titre du communiqué. Merci de décrire l'opération elle-même (« La prise par la société … du contrôle … de la société … »).",
   });
-  return { obs, avert };
+  // Passages d'ancrage : début de l'objet, texte de la nature de l'opération.
+  const nature = lignes.find(l => /^nature de l.operation/.test(l.libelle));
+  const texteNature = nature ? nature.cellules.slice(1).flatMap(parasDe).map(p => p.trim()).filter(Boolean).join(' ') : '';
+  return { obs, avert, ancres: { objet: texteObjet.slice(0, 120).trim(), nature: texteNature } };
 }
 
 // Procédure : accélérée-simplifiée si la demande figure en tête de fiche (« Procédure accélérée »,
@@ -422,5 +425,15 @@ export function controlesFiche({ documentXml, stylesXml = null, themeXml = null 
   ];
   const corrections = [...entete.corr, ...controlePourcentages(f), ...controleGuillemets(f)];
   const avertissements = [...modele.avert, ...controleFormats(f), ...controlePolices({ ...f, stylesXml, themeXml })];
-  return { observations, corrections, avertissements, procedure: procedureDe(f.entete, f.paragraphes), texte: f.paragraphes.join('\n') };
+  return { observations, corrections, avertissements, procedure: procedureDe(f.entete, f.paragraphes), texte: f.paragraphes.join('\n'), ancres: modele.ancres };
+}
+
+// Une omission relevée par le modèle et placée sur la nature de l'opération (une ligne de
+// quelques mots : « La prise de contrôle exclusif indirect ») est déplacée sur le début de
+// l'objet de l'opération, où le lecteur l'attend.
+const plat = t => sansAccents(String(t || '')).replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+export function reancrerOmission(o, ancres) {
+  if (!o || o.categorie !== 'omission' || !ancres || !ancres.nature || !ancres.objet) return o;
+  const e = plat(o.extrait), n = plat(ancres.nature);
+  return e && n.includes(e) ? { ...o, extrait: ancres.objet, localise: true } : o;
 }

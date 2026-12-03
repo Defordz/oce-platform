@@ -2,7 +2,7 @@
 // Les fiches de test sont fictives : elles reproduisent la forme des fiches du Conseil.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { controlesFiche, lireFiche, lireNombre } from '../src/fiche.js';
+import { controlesFiche, lireFiche, lireNombre, reancrerOmission } from '../src/fiche.js';
 
 process.env.APP_PASSWORD = 'essai';
 
@@ -208,4 +208,15 @@ test('cohérence des fiches : le plus grave d\'abord, partie absente dite sans a
   assert.ok(SYSTEM_FICHE.includes("La cible n'est pas présentée"));
   assert.ok(SYSTEM_FICHE.includes('Regroupe en un seul commentaire tout ce qui manque dans une même partie'));
   assert.ok(/autre société que celle de l'objet.*dis-le en premier/s.test(SYSTEM_FICHE));
+});
+
+test('omission placée sur la nature de l’opération : déplacée sur l’objet', () => {
+  const r = controlesFiche({ documentXml: doc(ENTETE, LIGNES(['Avis favorable pour la procédure accélérée.'])) });
+  assert.equal(r.ancres.nature, 'La prise de contrôle exclusif');
+  assert.ok(r.ancres.objet.startsWith('La prise par la société « Alpha SA »'));
+  const date = { categorie: 'omission', gravite: 'a_verifier', extrait: 'La prise de contrôle exclusif', extrait_lie: '', observation: "La date de réalisation prévue de l'opération n'est pas indiquée.", localise: true };
+  assert.equal(reancrerOmission(date, r.ancres).extrait, r.ancres.objet);
+  // Une contradiction sur le type de contrôle reste sur la nature ; une omission ailleurs ne bouge pas.
+  assert.equal(reancrerOmission({ ...date, categorie: 'contradiction' }, r.ancres).extrait, 'La prise de contrôle exclusif');
+  assert.equal(reancrerOmission({ ...date, extrait: 'CA Maroc : 59 791 526,87 dirhams.' }, r.ancres).extrait, 'CA Maroc : 59 791 526,87 dirhams.');
 });
