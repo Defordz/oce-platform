@@ -69,3 +69,27 @@ test('A-12 et DEC-F-03 : SARL = « شركة ذات مسؤولية محدودة �
     assert.equal(h[0].suggested, 'شركة ذات مسؤولية محدودة');
   }
 });
+
+test('A-14 et DEC-F-05 : pays déjà nommé avant « بـ » retiré de la fin de l’adresse', async () => {
+  const { applyRules, runRegexPass } = await import('../api/analyze.js');
+  for (const code of ['A-14', 'DEC-F-05']) {
+    const regles = seed.filter(c => c.code === code), docType = regles[0].doctype;
+    const a = t => applyRules(t, docType, regles);
+    assert.equal(a('مقرها الرئيسي بالولايات المتحدة الأمريكية بـ Prudential Tower, 800 Boylston Street, Suite 330, Boston, Massachusetts 02199, États-Unis. وهي متخصصة'),
+      'مقرها الرئيسي بالولايات المتحدة الأمريكية بـ Prudential Tower, 800 Boylston Street, Suite 330, Boston, Massachusetts 02199. وهي متخصصة');
+    assert.equal(a('مقرها الاجتماعي بهولاندا بـ Strawinskylaan 1641, Tower Seven, 1077 XX Amsterdam, Pays-Bas. وهي شركة'),
+      'مقرها الاجتماعي بهولاندا بـ Strawinskylaan 1641, Tower Seven, 1077 XX Amsterdam. وهي شركة');
+    assert.equal(a('مقرها الاجتماعي في هولندا بـ Herengracht 450, 1017 CA Amsterdam, Pays-Bas، وهي'), 'مقرها الاجتماعي في هولندا بـ Herengracht 450, 1017 CA Amsterdam، وهي');
+    // Pays non nommé avant l'adresse : traduit comme avant.
+    assert.equal(a('مقرها الاجتماعي بـ 12 rue de la Paix, 75002 Paris, France.'), 'مقرها الاجتماعي بـ 12 rue de la Paix, 75002 Paris, فرنسا.');
+    // Autre pays nommé avant : on traduit, on ne retire pas.
+    assert.equal(a('مقرها الاجتماعي بفرنسا بـ 5 Hauptstraße, Berlin, Allemagne.'), 'مقرها الاجتماعي بفرنسا بـ 5 Hauptstraße, Berlin, ألمانيا.');
+    // Dénomination sociale : jamais touchée.
+    assert.equal(a('شركة "Sistemas Avanzados de Tecnologia Maroc"'), 'شركة "Sistemas Avanzados de Tecnologia Maroc"');
+    // Une seule correction par adresse (pas de retrait et de traduction superposés).
+    const corr = runRegexPass({ text: 'مقرها الرئيسي بالولايات المتحدة الأمريكية بـ 800 Boylston Street, Boston, États-Unis.', docType, consignes: regles });
+    assert.equal(corr.length, 1);
+    assert.ok(!/États-Unis|الولايات المتحدة الأمريكية$/.test(corr[0].suggested.trim().replace(/\.$/, '')) || !corr[0].suggested.includes('États-Unis'));
+    assert.ok(corr[0].original.includes('États-Unis') && !corr[0].suggested.includes('États-Unis') && corr[0].suggested.split('الولايات المتحدة الأمريكية').length <= 2);
+  }
+});
