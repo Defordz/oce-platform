@@ -386,6 +386,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const [optsR, setOptsR] = useState({ langue: true, coherence: true, surlignage: true });
   // Fiches : passages essentiels (acquéreur, cible) à surligner en jaune dans le fichier relu.
   const [surlignages, setSurlignages] = useState([]);
+  // Rapports et fiches : la relecture de la langue a-t-elle été demandée ? Sinon (cohérence ou
+  // surlignage seuls), le fichier relu ne porte aucune modification du texte, pas même la
+  // réduction des doubles espaces.
+  const [langueRelue, setLangueRelue] = useState(true);
   const [progress, setProgress] = useState(null);
   const [observations, setObservations] = useState([]);
   const [obsStatus, setObsStatus] = useState({});
@@ -473,6 +477,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const analyzeRapport = async text => {
     if (!optsR.langue && !optsR.coherence && !(cfg.fiche && optsR.surlignage)) { setError("Choisissez au moins une relecture."); return; }
     setSurlignages([]);
+    setLangueRelue(!!optsR.langue);
     // Fiches de synthèse : pas de remplacement des noms (document de synthèse, comme un communiqué).
     const table = cfg.rapport && pseudoOn ? tablePseudo : null;
     if (table && table.collision) { setError("Le rapport contient déjà des crochets du type [SOC_1] : la pseudonymisation ne peut pas être appliquée sans risque. Décochez-la ou retirez ces crochets."); return; }
@@ -762,6 +767,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     // Rapports et fiches : les suites d'espaces de mise en page (en début ou en fin de ligne,
     // ou de trois espaces et plus, par exemple pour pousser « Rapporteur : » à droite) restent.
     // Une espace suivie d'une espace insécable (« : \u00a00,9 ») se voit aussi comme une double espace.
+    if (relu && !langueRelue) wsRuns.length = 0;
     if (relu) {
       const t0 = combined.search(/\S/), t1 = combined.length - (combined.match(/\s*$/) || [""])[0].length;
       for (let k = wsRuns.length - 1; k >= 0; k--) { const w = wsRuns[k]; if (w.n !== 2 || t0 < 0 || w.debut < t0 || w.debut + w.n > t1) wsRuns.splice(k, 1); }
