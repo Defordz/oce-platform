@@ -376,8 +376,8 @@ function applyRules(str, docType, consignes) {
 }
 
 // Les suggestions du modele ne peuvent jamais contredire une regle automatique :
-// chaque suggestion est harmonisee avec ces regles (ex. « ذات مسؤولية محدودة »
-// ramene a « ذات المسؤولية المحدودة », « prise du contrôle » a « prise de
+// chaque suggestion est harmonisee avec ces regles (ex. « ذات المسؤولية المحدودة »
+// ramene a « ذات مسؤولية محدودة », « prise du contrôle » a « prise de
 // contrôle ») ; celle qui ne change plus rien est ecartee.
 function harmonizeWithRules(claudeCorr, docType, consignes) {
   const norm = s => String(s || '').replace(/[\u00a0\s]+/g, ' ').trim();
