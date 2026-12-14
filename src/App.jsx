@@ -1033,7 +1033,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
               </div>
               <div>
                 <div style={{fontSize:13,fontWeight:500,color:C.text}}>Vérifier en ligne les dénominations</div>
-                <div style={{fontSize:11,color:C.text3,marginTop:1}}>Intitulés des ministères et organismes, qualité des destinataires · 3 recherches au plus, sources citées</div>
+                <div style={{fontSize:11,color:C.text3,marginTop:1}}>Ministères, départements, directions et organismes, qualité des destinataires · 10 recherches au plus, sources citées</div>
               </div>
             </div>
             {docType === "lettre_ar" && (
