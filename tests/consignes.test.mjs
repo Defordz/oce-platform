@@ -93,3 +93,16 @@ test('A-14 et DEC-F-05 : pays déjà nommé avant « بـ » retiré de la fin d
     assert.ok(corr[0].original.includes('États-Unis') && !corr[0].suggested.includes('États-Unis') && corr[0].suggested.split('الولايات المتحدة الأمريكية').length <= 2);
   }
 });
+
+test('A-17 et DEC-F-10 : totalité du capital = « 100% من رأس المال »', async () => {
+  const { applyRules } = await import('../api/analyze.js');
+  for (const [code, docType] of [['A-17', 'cp_ar'], ['DEC-F-10', 'decision_ar']]) {
+    const a = t => applyRules(t, docType, seed.filter(c => c.code === code));
+    assert.equal(a('الاستحواذ على مجموع رأس المال الاجتماعي وحقوق التصويت'), 'الاستحواذ على 100% من رأس المال الاجتماعي وحقوق التصويت');
+    assert.equal(a('عبر اقتناء كامل رأسمالها'), 'عبر اقتناء 100% من رأسمالها');
+    assert.equal(a('الاستحواذ على جميع أسهم شركة X'), 'الاستحواذ على 100% من أسهم شركة X');
+    assert.equal(a('ويحتفظ بمجموع رأس المال'), 'ويحتفظ بنسبة 100% من رأس المال');
+    assert.equal(a('يبلغ مجموع رأس المال 10 ملايين درهم'), 'يبلغ مجموع رأس المال 10 ملايين درهم');
+    assert.equal(a('على 100% من رأس المال'), 'على 100% من رأس المال');
+  }
+});
