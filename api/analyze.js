@@ -10,6 +10,9 @@ import { runLetterChecks, letterCorrections, letterAddressee, applyLetterFormula
 import { verifyEntities } from '../lib/verify.js';
 import { runDecisionChecks } from '../lib/decisions.js';
 
+// La vérification en ligne des lettres peut enchaîner une dizaine de recherches.
+export const config = { maxDuration: 300 };
+
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
 const MAX_TOKENS = 16000;
 const MAX_DOC_CHARS = 100000;

@@ -49,3 +49,32 @@ test('alignement des suggestions du modèle', () => {
   assert.equal(applyLetterFormulas('يشرفني أن أحيط سيادتكم علما أنه', 'autre'), 'يشرفني أن أحيطكم علما أنه');
   assert.equal(applyLetterFormulas('texte', null), 'texte');
 });
+
+// Retours des testeurs (14/12/2026) : « سيادتكم » et intitulés des entités.
+test('سيادتكم : formules voisines et en-têtes précédés de « إلى » / « حضرة »', () => {
+  const pub = run('إلى السيد المدير العام للمكتب الوطني للكهرباء', 'وبعد، يشرفني أن أُحيطكم علما بأن المجلس توصل، كما يشرفني أن أخبركم بأن الملف كامل، وأوافيكم رفقته بنسخة.');
+  assert.equal(pub.categorie, 'public');
+  assert.ok(has(pub, 'أُحيطكم علما', 'أحيط سيادتكم علما'));
+  assert.ok(has(pub, 'أخبركم', 'أحيط سيادتكم علما'));
+  assert.ok(has(pub, 'وأوافيكم', 'وأوافي سيادتكم'));
+  const dgi = run('حضرة السيد مدير الضرائب', 'وبعد، يشرفني أن أحيطكم علما.');
+  assert.equal(dgi.categorie, 'public');
+  const soc = run('السيد المدير العام لشركة "Alpha SA"', 'وبعد، يشرفني أن أحيطكم علما، وأرجو منكم موافاة الأمانة العامة، ونلتمس منكم الحضور يوم الاثنين.');
+  assert.ok(has(soc, 'وأرجو منكم موافاة', 'وأرجو من سيادتكم موافاة'));
+  assert.ok(has(soc, 'ونلتمس منكم الحضور', 'وألتمس من سيادتكم الحضور'));
+  // Public : « أرجو منكم » n'est pas réécrit.
+  const pub2 = run('السيد وزير التشغيل', 'وبعد، أرجو منكم موافاتي.');
+  assert.ok(!pub2.corrections.some(c => c.original.includes('أرجو')));
+});
+test('catégorie non reconnue : avertissement sur les formules', () => {
+  const r = run('السيد رئيس جامعة محمد الخامس', 'وبعد، يشرفني أن أحيطكم علما.');
+  assert.equal(r.categorie, null);
+  assert.ok(r.warnings.some(w => w.message.includes('سيادتكم')));
+});
+test('intitulés : article manquant devant un adjectif défini', () => {
+  const r = run('السيد مدير مديرية العامة للضرائب', 'وبعد، يشرفني أن أحيطكم علما بأن مكتب الوطني للكهرباء ولمجلس الأعلى للحسابات ومديرية الضرائب والخزينة العامة للمملكة.');
+  assert.ok(has(r, 'السيد مدير مديرية العامة للضرائب', 'الفاضل المحترم\nالسيد مدير المديرية العامة للضرائب'));
+  assert.ok(has(r, 'مكتب الوطني', 'المكتب الوطني'));
+  assert.ok(has(r, 'ولمجلس الأعلى', 'وللمجلس الأعلى'));
+  assert.ok(!r.corrections.some(c => /مديرية الضرائب|الخزينة/.test(c.original)));
+});
