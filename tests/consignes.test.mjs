@@ -51,15 +51,17 @@ test('DEC-F-09 : SAS = « شركة أسهم مبسطة » dans les décisions', 
   assert.equal(d('وهي شركة مساهمة خاضعة للقانون المغربي'), 'وهي شركة مساهمة خاضعة للقانون المغربي');
 });
 
-test('A-12, DEC-F-03 et LA-22 : SARL = « شركة ذات المسؤولية المحدودة », avec article', async () => {
+test('A-12, DEC-F-03 et LA-SARL : SARL = « شركة ذات المسؤولية المحدودة », avec article', async () => {
   const { applyRules, runRegexPass, harmonizeWithRules } = await import('../api/analyze.js');
-  for (const [code, docType] of [['A-12', 'cp_ar'], ['DEC-F-03', 'decision_ar'], ['LA-22', 'lettre_ar']]) {
+  for (const [code, docType] of [['A-12', 'cp_ar'], ['DEC-F-03', 'decision_ar'], ['LA-SARL', 'lettre_ar']]) {
     const regles = seed.filter(c => c.code === code);
     assert.equal(regles.length, 1, code);
     const a = t => applyRules(t, docType, regles);
     assert.equal(a('وهي شركة ذات مسؤولية محدودة خاضعة للقانون المغربي'), 'وهي شركة ذات المسؤولية المحدودة خاضعة للقانون المغربي');
     assert.equal(a('بشركة ذات  مسؤولية محدودة ذات شريك وحيد'), 'بشركة ذات المسؤولية المحدودة ذات الشريك الوحيد');
     assert.equal(a('شركة ذات المسؤولية محدودة'), 'شركة ذات المسؤولية المحدودة');
+    assert.equal(a('وهي شركة محدودة المسؤولية خاضعة للقانون المغربي'), 'وهي شركة ذات المسؤولية المحدودة خاضعة للقانون المغربي');
+    assert.equal(a('لشركة محدودة المسؤولية'), 'لشركة ذات المسؤولية المحدودة');
     // Forme correcte, nom défini, pluriel et « بشريك وحيد » : inchangés.
     for (const t of ['وهي شركة ذات المسؤولية المحدودة ذات الشريك الوحيد', 'للشركة ذات المسؤولية المحدودة', 'الشركات ذات المسؤولية المحدودة', 'شركة ذات المسؤولية المحدودة بشريك وحيد']) assert.equal(a(t), t);
     assert.equal(runRegexPass({ text: 'شركة "Beta"، شركة ذات المسؤولية المحدودة.', docType, consignes: regles }).length, 0);
@@ -73,6 +75,12 @@ test('A-12, DEC-F-03 et LA-22 : SARL = « شركة ذات المسؤولية ا�
   // Garde-fou : aucune consigne arabe ne doit plus retirer l'article (inversion du 03/12/2026).
   for (const c of seed) for (const r of (c.regex || [])) assert.ok(!/ذات مسؤولية محدودة/.test(r.replace || ''), `${c.code} retire l'article de la SARL`);
   assert.match(seed.find(c => c.code === 'T-02').text, /شركة ذات المسؤولية المحدودة/);
+  // Toutes les consignes actives réunies, par type de document arabe : la forme correcte reste intacte.
+  for (const dt of ['cp_ar', 'decision_ar', 'lettre_ar']) {
+    const toutes = seed.filter(c => c.active !== false);
+    for (const t of ['وهي شركة ذات المسؤولية المحدودة خاضعة للقانون المغربي، يقع مقرها الاجتماعي بالدار البيضاء.', 'المراقبة الحصرية للشركة ذات المسؤولية المحدودة "Beta".', 'وهي شركة ذات المسؤولية المحدودة ذات الشريك الوحيد.'])
+      assert.ok(applyRules(t, dt, toutes).includes('ذات المسؤولية المحدودة'), `${dt} : ${t}`);
+  }
 });
 
 test('A-14 et DEC-F-05 : pays déjà nommé avant « بـ » retiré de la fin de l’adresse', async () => {
