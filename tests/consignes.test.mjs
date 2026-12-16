@@ -162,3 +162,26 @@ test('A-13 : point parasite devant le jour d’une date', async () => {
     assert.equal(applyRules('تحت عدد .12 في', dt, r), 'تحت عدد 12. في', code);
   }
 });
+
+test('Test A-Ware : pays après un point, virgule arabe, mois collé, « sis », « S.L. »', async () => {
+  const { applyRules, harmonizeWithRules } = await import('../api/analyze.js');
+  const toutes = seed.filter(c => c.active !== false);
+  for (const dt of ['cp_ar', 'decision_ar']) {
+    const a = t => applyRules(t, dt, toutes);
+    assert.equal(a('ويقع مقرها الاجتماعي بِـ Rembrandtsplein 1, 3411 HA Lopik ، .Pays-Bas وتتولى'), 'ويقع مقرها الاجتماعي بِـ Rembrandtsplein 1, 3411 HA Lopik، هولندا. وتتولى');
+    assert.equal(a('بِـ Avenida del Ferrocarril, 2-4, 08840 Viladecans  ،Barcelone، . Espagne'), 'بِـ Avenida del Ferrocarril, 2-4, 08840 Viladecans، Barcelone، إسبانيا.');
+    assert.equal(a('مقرها الاجتماعي بإسبانيا بِـ Avenida 2, 08840 Viladecans، . Espagne'), 'مقرها الاجتماعي بإسبانيا بِـ Avenida 2, 08840 Viladecans.');
+    assert.equal(a('حرر في الرباط بتاريخ 17 دجنبر2026.'), 'حرر في الرباط بتاريخ 17 دجنبر 2026.');
+    assert.equal(a('بتاريخ 17دجنبر 2026'), 'بتاريخ 17 دجنبر 2026');
+    for (const t of ['الأولى، والثانية', '10،5 مليون', '«X»، وشركة']) assert.equal(a(t), t);
+  }
+  const f = t => applyRules(t, 'cp_fr', toutes);
+  assert.equal(f('dont le siège social est situé Rembrandtsplein 1'), 'dont le siège social est sis Rembrandtsplein 1');
+  assert.equal(f('dont le siège social est situé au 12 rue X'), 'dont le siège social est situé au 12 rue X');
+  assert.equal(f('de la société « Grupo Teodoro Garcia Trabadelo, S.L »'), 'de la société « Grupo Teodoro Garcia Trabadelo, S.L. »');
+  assert.equal(f('« Grupo, S.L. »'), '« Grupo, S.L. »');
+  assert.equal(f('dont les bureaux sont situés 1601 K Street'), 'dont les bureaux sont sis 1601 K Street');
+  assert.equal(f('elle est située Calle Mayor 3'), 'elle est sise Calle Mayor 3');
+  const h = harmonizeWithRules([{ original: 'dont le siège social est sis Rembrandtsplein', suggested: 'dont le siège social est situé Rembrandtsplein' }], 'cp_fr', toutes);
+  assert.equal(h.length, 0, 'la suggestion « situé » sans préposition est écartée');
+});
