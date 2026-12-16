@@ -128,3 +128,12 @@ test('DEC-F-11 : visa « حول مشروع التركيز الاقتصادي »'
   assert.equal(a('وبعد نشر بلاغ مجلس المنافسة حول مشروع التركيز الاقتصادي بإحدى الجرائد؛'), 'وبعد نشر بلاغ مجلس المنافسة حول مشروع التركيز الاقتصادي بإحدى الجرائد؛');
   assert.equal(a('يرخص مجلس المنافسة بعملية التركيز الاقتصادي'), 'يرخص مجلس المنافسة بعملية التركيز الاقتصادي');
 });
+
+test('DEC-F-02 et toutes les consignes AR : les guillemets « » ne sont plus convertis', async () => {
+  const { applyRules } = await import('../api/analyze.js');
+  const toutes = seed.filter(c => c.active !== false);
+  for (const dt of ['cp_ar', 'decision_ar', 'lettre_ar']) {
+    const t = 'تولي شركة « Alpha SA » المراقبة الحصرية لشركة "Beta SARL"';
+    assert.ok(applyRules(t, dt, toutes).includes('« Alpha SA »'), dt);
+  }
+});
