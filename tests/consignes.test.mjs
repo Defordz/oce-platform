@@ -137,3 +137,28 @@ test('DEC-F-02 et toutes les consignes AR : les guillemets « » ne sont plus co
     assert.ok(applyRules(t, dt, toutes).includes('« Alpha SA »'), dt);
   }
 });
+
+test('A-01 : « وتتميمهما » sans espace ; D-01 : incise « la prise, par X, du contrôle »', async () => {
+  const { applyRules } = await import('../api/analyze.js');
+  const a1 = seed.find(c => c.code === 'A-01');
+  assert.ok(!/و تتميم/.test(a1.text + a1.examples + seed.find(c => c.code === 'A-03').text));
+  assert.equal(applyRules('كما تم تغييرهما و تتميمهما، يضع', 'cp_ar', [a1]), 'كما تم تغييرهما وتتميمهما، يضع');
+  assert.equal(applyRules('كما تم تغييره وتتميمه', 'cp_ar', [a1]), 'كما تم تغييره وتتميمه');
+  const d1 = [seed.find(c => c.code === 'D-01')];
+  const f = x => applyRules(x, 'cp_fr', d1);
+  assert.equal(f('concernant la prise, par la société « Quickstep UK Bidco Limited », du contrôle exclusif de la société « Stars Jersey Equityco Limited »'),
+    'concernant la prise de contrôle exclusif, par la société « Quickstep UK Bidco Limited », de la société « Stars Jersey Equityco Limited »');
+  assert.equal(f('la prise, par la société « A », du contrôle conjoint indirect des sociétés « B » et « C »'), 'la prise de contrôle conjoint indirect, par la société « A », des sociétés « B » et « C »');
+  const ok = 'la prise de contrôle exclusif de la société « Y » par la société « X »';
+  assert.equal(f(ok), ok);
+  assert.ok(seed.find(c => c.code === 'A-18' && c.doctype === 'cp_ar'));
+});
+
+test('A-13 : point parasite devant le jour d’une date', async () => {
+  const { applyRules } = await import('../api/analyze.js');
+  for (const [code, dt] of [['A-13', 'cp_ar'], ['DEC-F-04', 'decision_ar']]) {
+    const r = [seed.find(c => c.code === code)];
+    assert.equal(applyRules('بتاريخ .8 دجنبر 2026', dt, r), 'بتاريخ 8 دجنبر 2026', code);
+    assert.equal(applyRules('تحت عدد .12 في', dt, r), 'تحت عدد 12. في', code);
+  }
+});
