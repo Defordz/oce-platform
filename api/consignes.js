@@ -3,7 +3,8 @@
 // GET  : renvoie la liste des consignes depuis le store.
 // POST : remplace la liste, protege par un jeton administrateur.
 
-import { readConsignes, writeConsignes } from '../lib/consignesStore.js';
+import { readConsignes, writeConsignes, origines } from '../lib/consignesStore.js';
+import { controler } from '../lib/consignesControle.js';
 import { requireAppPassword } from '../lib/auth.js';
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
@@ -24,7 +25,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const consignes = await readConsignes();
-      return res.status(200).json({ consignes, count: consignes.length });
+      return res.status(200).json({ consignes, count: consignes.length, origines: origines(consignes), controle: controler(consignes) });
     } catch (e) {
       return res.status(500).json({ error: 'Lecture des consignes impossible', detail: e.message });
     }
@@ -38,8 +39,12 @@ export default async function handler(req, res) {
     }
     try {
       const consignes = req.body?.consignes;
+      const codes = (Array.isArray(consignes) ? consignes : []).map(c => String((c && c.code) || '').trim());
+      const enDouble = [...new Set(codes.filter((c, i) => codes.indexOf(c) !== i))];
+      if (codes.includes('')) throw new Error("une consigne n'a pas de code.");
+      if (enDouble.length) throw new Error(`code utilisé par deux consignes : ${enDouble.join(', ')}.`);
       const count = await writeConsignes(consignes);
-      return res.status(200).json({ success: true, count });
+      return res.status(200).json({ success: true, count, origines: origines(consignes), controle: controler(consignes) });
     } catch (e) {
       return res.status(400).json({ error: 'Enregistrement impossible', detail: e.message });
     }

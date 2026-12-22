@@ -1000,7 +1000,7 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       {!embedded && <PageHeader
         title={cfg.title}
         sub={cfg.sub}
-        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
+        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.filter(c => c.active !== false).length} consignes actives</span>}
       />}
 
       {error && <div role="alert" style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
@@ -1613,7 +1613,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
   const endRef = useRef(null);
   useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({block:"end"}); }, [msgs, busy]);
   const last = [...msgs].reverse().find(m => m.consigne);
-  const light = consignes.map(c => ({code:c.code, doctype:c.doctype, mode:c.mode, label:c.label, active:c.active}));
+  const light = consignes.map(c => ({code:c.code, doctype:c.doctype, mode:c.mode, label:c.label, active:c.active, text:c.text, examples:c.examples, regex:c.regex}));
 
   const send = async () => {
     const text = input.trim(); if (!text || busy) return;
@@ -1624,7 +1624,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
       const r = await fetch("/api/assistant-consigne", {method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()}, body: JSON.stringify({messages: payload, consignes: light})});
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
-      setMsgs(m => [...m, {role:"assistant", content:d.message || "", consigne:d.consigne || null, essais:d.essais || [], doublon:d.doublon || ""}]);
+      setMsgs(m => [...m, {role:"assistant", content:d.message || "", consigne:d.consigne || null, essais:d.essais || [], doublon:d.doublon || "", alertes:d.alertes || []}]);
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
@@ -1643,6 +1643,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
     <div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"88%",background:m.role==="user"?C.navy:"#fff",color:m.role==="user"?"#fff":C.text,border:m.role==="user"?"none":`1px solid ${C.border}`,borderRadius:10,padding:"9px 12px",fontSize:13.5,lineHeight:1.55,whiteSpace:"pre-wrap"}}>
       <div dir="auto">{m.content}</div>
       {m.doublon && <div style={{marginTop:6,fontSize:12,color:C.amber}}>Consigne existante concernée : {m.doublon}</div>}
+      {(m.alertes || []).map((a, k) => <div key={k} dir="auto" role="alert" style={{marginTop:6,fontSize:12.5,color:C.red}}>À trancher avant d'ajouter : {a}</div>)}
       {m.consigne && (
         <div style={{marginTop:9,border:`1px solid ${C.border2}`,borderRadius:8,padding:"10px 12px",background:C.cream}}>
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:6}}>
@@ -1712,7 +1713,9 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
 }
 
 // ── CONSIGNES ──
-function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) {
+function ConsignesPage({consignes, setConsignes, infos, onSaveServer, onReloadServer}) {
+  const inactives = consignes.filter(c => c.active === false).length;
+  const ORIGINE = { ajoutee: "Ajoutée par vous", modifiee: "Modifiée par vous" };
   const [selected, setSelected] = useState(null);
   const [filterType, setFilterType] = useState("");
   const [filterCat, setFilterCat] = useState("");
@@ -1816,7 +1819,7 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
     <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
       <PageHeader
         title="Fiches de consignes"
-        sub={`Règles de correction par type de document · ${consignes.length} consignes`}
+        sub={`Règles de correction par type de document · ${consignes.length} consignes${inactives ? `, dont ${inactives} inactive${inactives > 1 ? "s" : ""}` : ""}`}
         right={
           <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end"}}>
             <input
@@ -1873,6 +1876,11 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
       />
       {assistant && <AssistantConsigne consignes={consignes} onAdd={addFromAssistant} onClose={() => setAssistant(false)}/>}
       {serverMsg && <div style={{margin:"16px 36px 0",padding:"8px 14px",background:serverMsg.startsWith("Erreur")?C.redLight:C.greenLight,border:`1px solid ${serverMsg.startsWith("Erreur")?"#f5b7b7":"#a7d7b7"}`,borderRadius:8,fontSize:13.5,color:serverMsg.startsWith("Erreur")?C.red:C.green}}>{serverMsg}</div>}
+      {infos.controle && <div style={{margin:"16px 36px 0",padding:"9px 14px",background:infos.controle.length?C.amberLight:C.greenLight,borderRadius:8,fontSize:13.5,lineHeight:1.5,color:infos.controle.length?C.amber:C.green}}>
+        {infos.controle.length === 0 ? "✓ Contrôle de la liste enregistrée : aucun doublon ni contradiction détecté." : <>
+          <strong>{infos.controle.length} point{infos.controle.length>1?"s":""} à trancher dans la liste enregistrée</strong>
+          {infos.controle.map((a, k) => <div key={k} dir="auto">{a.genre === "doublon" ? "Doublon" : "Contradiction"} : {a.message}</div>)}</>}
+      </div>}
       <div style={{flex:1,padding:"20px 36px 28px",overflow:"hidden",display:"grid",gridTemplateColumns:"300px minmax(0,1fr)",gap:14}}>
         {/* Liste */}
         <div style={{background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",display:"flex",flexDirection:"column"}}>
@@ -1892,7 +1900,7 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
                 <span style={{fontSize:10.5,fontWeight:600,color:C.text3,minWidth:32,fontFamily:"monospace"}}>{c.code}</span>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:12,fontWeight:500,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{c.label}{c.active===false?" (inactive)":""}</div>
-                  <div style={{fontSize:10.5,color:C.text3,marginTop:1}}>{TYPE_LABELS[c.doctype]||c.doctype}</div>
+                  <div style={{fontSize:10.5,color:C.text3,marginTop:1}}>{TYPE_LABELS[c.doctype]||c.doctype}{infos.origines[c.code] && <strong style={{color:C.amber}}> · {ORIGINE[infos.origines[c.code]]}</strong>}</div>
                 </div>
                 <span style={{background:CAT_BG[c.category]||"#f0f0f0",color:CAT_FG[c.category]||"#555",padding:"1px 5px",borderRadius:20,fontSize:9,fontWeight:600,flexShrink:0}}>{c.category}</span>
               </div>
@@ -2022,7 +2030,7 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
       <PageHeader
         title="Envoi groupé"
         sub="Communiqué FR, communiqué AR et fiche de synthèse en un seul envoi · Cochez les documents prêts"
-        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
+        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.filter(c => c.active !== false).length} consignes actives</span>}
       />
       <div style={{flex:1,overflowY:"auto",padding:"20px 36px 36px"}}>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr)) minmax(300px,1.3fr)",gap:16,alignItems:"stretch"}}>
@@ -2375,6 +2383,7 @@ function LoginScreen({ onSuccess }) {
 export default function App() {
   const [page, setPage] = useState("correction");
   const [consignes, setConsignes] = useState(DEFAULT_CONSIGNES);
+  const [infosConsignes, setInfosConsignes] = useState({ origines: {}, controle: null }); // calculées par le serveur sur la liste enregistrée
   const [history, setHistory] = useState([]);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -2385,7 +2394,7 @@ export default function App() {
     const r = await fetch("/api/consignes", { headers: { ...authHeaders() } });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
-    if (Array.isArray(d.consignes)) setConsignes(d.consignes);
+    if (Array.isArray(d.consignes)) { setConsignes(d.consignes); setInfosConsignes({ origines: d.origines || {}, controle: d.controle || null }); }
   };
 
   // Au demarrage : valide un mot de passe deja en session, le cas echeant.
@@ -2416,7 +2425,8 @@ export default function App() {
       body: JSON.stringify({ consignes: liste }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    if (!r.ok) throw new Error([d.error || ("HTTP " + r.status), d.detail].filter(Boolean).join(" : "));
+    setInfosConsignes({ origines: d.origines || {}, controle: d.controle || null });
     return d;
   };
 
@@ -2441,7 +2451,7 @@ export default function App() {
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}
-          {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
+          {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} infos={infosConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
         </main>
       </div>
       {nouveautes && <NouveautesDialog onClose={plusAfficher => { marquerVues(plusAfficher); if (plusAfficher) signaler("refus", authHeaders()); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}

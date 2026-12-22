@@ -9,18 +9,36 @@ test('expressions régulières compilables', () => {
   for (const c of seed) for (const r of (c.regex || [])) assert.doesNotThrow(() => new RegExp(r.find, r.flags || 'g'), `${c.code} : ${r.find}`);
 });
 test('champs obligatoires', () => { for (const c of seed) assert.ok(c.code && c.label && c.text && c.doctype && c.category && c.mode, c.code); });
-test('fusion du référentiel', async () => {
-  process.env.BLOB_READ_WRITE_TOKEN = 'x';
+test('fusion du référentiel : par contenu, sans toucher aux consignes de l\'utilisateur', async () => {
   const { mergeSeed } = await import('../lib/consignesStore.js');
-  const stored = [{ code: 'A', text: 'ancien', active: false }, { code: 'PERSO', text: 'utilisateur' }, { code: 'C', text: 'inchangé' }];
-  const ref = [{ code: 'A', text: 'révisé', maj: '2026-11-10', active: true }, { code: 'B', text: 'nouveau', maj: '2026-11-10' }, { code: 'C', text: 'référentiel sans révision' }];
-  const { list, changed } = mergeSeed(stored, ref, '');
+  const { empreinte } = await import('../lib/consignesHash.js');
+  const v1 = { code: 'A', text: 'ancien' }, v2 = { code: 'A', text: 'révisé' };
+  const stored = [{ ...v1, active: false }, { code: 'PERSO', text: 'utilisateur' }, { code: 'C', text: 'retouché par l\'utilisateur' }];
+  const ref = [v2, { code: 'B', text: 'nouveau' }, { code: 'C', text: 'référentiel' }, { code: 'D', text: 'supprimée par l\'utilisateur' }];
+  const emp = { A: [empreinte(v1), empreinte(v2)], C: [empreinte(ref[2])] };
+  const { list, changed } = mergeSeed(stored, ref, ['A', 'C', 'D'], emp);
   assert.deepEqual(changed, ['A', 'B']);
   assert.equal(list.find(c => c.code === 'A').text, 'révisé');
   assert.equal(list.find(c => c.code === 'A').active, false, "l'état inactif choisi par l'utilisateur est conservé");
-  assert.equal(list.find(c => c.code === 'C').text, 'inchangé');
+  assert.equal(list.find(c => c.code === 'C').text, "retouché par l'utilisateur");
   assert.ok(list.find(c => c.code === 'PERSO'));
-  assert.deepEqual(mergeSeed(list, ref, '2026-11-10').changed, []);
+  assert.ok(!list.some(c => c.code === 'D'), 'une consigne supprimée ne revient pas');
+  assert.deepEqual(mergeSeed(list, ref, ['A', 'B', 'C', 'D'], emp).changed, []);
+});
+test('empreintes à jour (sinon : node scripts/empreintes.mjs)', async () => {
+  const { empreinte } = await import('../lib/consignesHash.js');
+  const { default: connues } = await import('../lib/consignesEmpreintes.js');
+  assert.deepEqual(seed.filter(c => !(connues[c.code] || []).includes(empreinte(c))).map(c => c.code), []);
+});
+test('contrôle : ni doublon ni contradiction dans le référentiel, et les deux sont détectés', async () => {
+  const { controler } = await import('../lib/consignesControle.js');
+  assert.deepEqual(controler(seed), []);
+  const base = { doctype: 'cp_ar', category: 'FORME', mode: 'regex', label: 'x' };
+  const sarl = seed.find(c => c.code === 'A-12');
+  assert.equal(controler(seed, { ...sarl, code: 'A-99' })[0].genre, 'doublon');
+  const inverse = { ...base, code: 'A-98', text: 'sans article', examples: '', regex: [{ find: 'ذات المسؤولية المحدودة', replace: 'ذات مسؤولية محدودة', flags: 'g' }] };
+  assert.ok(controler(seed, inverse).some(a => a.genre === 'contradiction' && a.codes.includes('A-12')));
+  assert.deepEqual(controler(seed, { ...inverse, doctype: 'cp_fr' }), [], 'autre type de document');
 });
 
 test('F-19 et A-15 (essai VW / Gotion)', async () => {

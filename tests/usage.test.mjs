@@ -30,8 +30,9 @@ test('consignes : lecture directe, liste en recours seulement', async () => {
   const { readConsignes } = await import('../lib/consignesStore.js');
   const { MockAgent, getGlobalDispatcher, setGlobalDispatcher } = await import('undici'); // client HTTP du SDK de stockage
   const saved = getGlobalDispatcher(), agent = new MockAgent(), urls = [];
+  const livrees = (await import('../lib/consignesSeed.js')).default.map(c => c.code);
   agent.disableNetConnect(); setGlobalDispatcher(agent);
-  agent.get(/blob/).intercept({ path: () => true }).reply(200, ({ path }) => { urls.push(path); return path.includes('meta') ? { seedMaj: '9999' } : [{ code: 'PERSO' }]; }).persist();
+  agent.get(/blob/).intercept({ path: () => true }).reply(200, ({ path }) => { urls.push(path); return path.includes('meta') ? { livrees } : [{ code: 'PERSO' }]; }).persist();
   try {
     assert.deepEqual(await readConsignes(), [{ code: 'PERSO' }]);
     assert.ok(urls.length === 2 && urls.every(u => /^\/consignes\/(current|meta)\.json/.test(u)), urls.join(' '));
