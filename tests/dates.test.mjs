@@ -65,6 +65,6 @@ test('emplacement fait de lettres : « xx mm 2026 » (arabe), « jj/mm/aaaa » (
 test('année collée au mois (« دجنبر2026 ») : date lue, espace rétablie', () => {
   const text = 'وينتهي هذا الأجل يوم 28 دجنبر 2026.\nحرر في الرباط بتاريخ 17 دجنبر2026.';
   assert.equal(extractDates(text, 'ar').publication, '2026-12-17');
-  const { corrections } = runDatePass({ text, docType: 'cp_ar' });
+  const { corrections } = runDatePass({ text, docType: 'cp_ar', dates: { publication: '2026-12-17', deadline: '2026-12-28' } });
   assert.ok(corrections.some(c => c.suggested.includes('17 دجنبر 2026')), JSON.stringify(corrections));
 });
