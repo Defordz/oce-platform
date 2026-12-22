@@ -662,7 +662,7 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   const embRun = embedded ? embedded.runId : 0;
   useEffect(() => { if (embRun) analyze(); }, [embRun]);
   const embStatus = embedded && embedded.onStatus;
-  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error }); }, [fileName, fileContent, phase, corrections.length, observations.length, error]);
+  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error, manques: notApplied.length, aVerifier: !!controleFinal && !controleFinal.ok }); }, [fileName, fileContent, phase, corrections.length, observations.length, error, notApplied, controleFinal]);
 
   const setStatus = (i, s) => setStatuses(p => ({...p, [i]: s}));
   const acceptAll = () => { const m = {}; corrections.forEach((_, i) => m[i] = "accepted"); setStatuses(m); };
@@ -948,6 +948,8 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       setError("Erreur lors de la génération du fichier : " + e.message);
     }
   };
+  // Envoi groupé : le bouton de téléchargement est aussi en haut de la page parente.
+  useEffect(() => { if (embedded && embedded.dl) embedded.dl.current = downloadWord; });
 
   return (
     <div style={embedded ? {display:"flex",flexDirection:"column"} : {display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
@@ -1888,6 +1890,7 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
   const [deadline, setDeadline] = useState(() => computeDeadline(nextThursday()));
   const [deadlineManual, setDeadlineManual] = useState(false);
   const refs = { fr: useRef(null), ar: useRef(null), fiche: useRef(null) };
+  const dl = { fr: useRef(null), ar: useRef(null), fiche: useRef(null), cmp: useRef(null) }; // téléchargement de chaque traitement
   const st = { fr: stFr, ar: stAr, fiche: stFiche, cmp: stCmp };
   const dates = dateOn && pubDate ? { publication: pubDate, deadline } : null;
   const enCours = Object.values(st).some(x => x.phase === "loading");
@@ -1970,6 +1973,28 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
           </Card>
         </div>
 
+        {/* Téléchargements en haut : chaque bouton s'active dès que son document est prêt. */}
+        {onglets.length > 0 && (
+          <div role="group" aria-label="Téléchargements" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginTop:16,alignItems:"start"}}>
+            {[["fr","Communiqué FR (.docx)"],["ar","Communiqué AR (.docx)"],["fiche","Fiche relue (.docx)"],["cmp","Rapport des écarts"]].filter(([k]) => runs[k] > 0).map(([k, label]) => {
+              const x = st[k], prete = x.phase === "results", word = k !== "cmp";
+              return (
+                <div key={k}>
+                  <button type="button" disabled={!prete} aria-label={`Télécharger : ${label}`} onClick={() => dl[k].current && dl[k].current()}
+                    style={{width:"100%",minHeight:50,padding:"10px 12px",border:word && prete ? "1px solid transparent" : `1px solid ${C.border2}`,borderRadius:8,background:!prete ? C.cream : word ? C.gold : "#fff",color:prete ? C.text : C.text3,fontSize:14.5,fontWeight:600,cursor:prete ? "pointer" : "default",display:"flex",alignItems:"center",justifyContent:"center",gap:9}}>
+                    {x.phase === "loading" ? <Spinner/> : <Icon n="telecharger" size={17}/>}{label}
+                  </button>
+                  {(x.manques > 0 || x.aVerifier) && (
+                    <button type="button" onClick={() => setTab(k)} style={{display:"block",width:"100%",border:0,background:"transparent",padding:"5px 2px 0",fontSize:12.5,color:C.amber,textAlign:"left",textDecoration:"underline",cursor:"pointer"}}>
+                      {x.manques > 0 ? `${x.manques} correction${x.manques > 1 ? "s" : ""} à faire à la main : voir en bas de l'onglet` : "Points à vérifier : voir en bas de l'onglet"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {onglets.length > 0 && <div role="tablist" style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:22,borderBottom:`1px solid ${C.border}`}}>
           {onglets.map(([id,label,unite]) => (
             <button key={id} role="tab" aria-selected={tab===id} onClick={() => setTab(id)}
@@ -1982,19 +2007,19 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
         {/* Toujours montées (elles lisent le fichier déposé), affichées une fois lancées. */}
         <div style={{display:tab==="fr"?"block":"none"}}>
           <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.fr, docType: "cp_fr", runId: runs.fr, dates, onStatus: setStFr }}/>
+            embedded={{ file: files.fr, docType: "cp_fr", runId: runs.fr, dates, onStatus: setStFr, dl: dl.fr }}/>
         </div>
         <div style={{display:tab==="ar"?"block":"none"}}>
           <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr }}/>
+            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr, dl: dl.ar }}/>
         </div>
         <div style={{display:tab==="fiche"?"block":"none"}}>
           <CorrectionPage variant="fiche" consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche }}/>
+            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche }}/>
         </div>
         <div style={{display:tab==="cmp"?"block":"none"}}>
           <ComparaisonPage consignes={consignes}
-            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId: runs.cmp, onStatus: setStCmp }}/>
+            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId: runs.cmp, onStatus: setStCmp, dl: dl.cmp }}/>
         </div>
       </div>
     </div>
@@ -2110,6 +2135,7 @@ ${body}</body></html>`;
     a.href = url; a.download = "comparaison_bilingue.html"; a.click();
     URL.revokeObjectURL(url);
   };
+  useEffect(() => { if (embedded && embedded.dl) embedded.dl.current = exportReport; });
 
   const dropZone = (name, onFile, ref, label, sub) => (
     <div
