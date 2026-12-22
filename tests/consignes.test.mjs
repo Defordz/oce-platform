@@ -211,3 +211,10 @@ test('A-05 : entreprise commune = « منشأة مشتركة »', async () => {
   assert.equal(f('المراقبة على رأسمال للمؤسسة المشتركة'), 'المراقبة على رأسمال للمنشأة المشتركة');
   for (const ok of ['إحداث منشأة مشتركة', 'مؤسسة عمومية', 'مؤسسة مالية مشتركة']) assert.equal(f(ok), ok);
 });
+
+test('rapports et fiches : leurs règles sont des consignes de la liste', () => {
+  assert.deepEqual(seed.filter(c => ['rapport', 'fiche', 'rapports_fiches'].includes(c.doctype)).map(c => c.code), ['R-01', 'R-02', 'FI-05', 'FI-06']);
+});
+test('pays : mêmes règles dans les communiqués et les décisions (A-14, DEC-F-05)', () => {
+  assert.deepEqual(seed.find(c => c.code === 'DEC-F-05').regex, seed.find(c => c.code === 'A-14').regex);
+});

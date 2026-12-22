@@ -13,7 +13,7 @@ import { applyRules, runRegexPass } from './analyze.js';
 import { controler } from '../lib/consignesControle.js';
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
-const DOCTYPES = ['cp_fr', 'cp_ar', 'decision_ar', 'lettre_ar', 'lettre_fr', 'lettres', 'bilingue', 'tous'];
+const DOCTYPES = ['cp_fr', 'cp_ar', 'decision_ar', 'lettre_ar', 'lettre_fr', 'lettres', 'rapport', 'fiche', 'rapports_fiches', 'bilingue', 'tous'];
 const CATEGORIES = ['FORME', 'FOND', 'TERMINOLOGIE', 'BILINGUE'];
 const MAX_ROUNDS = 3;
 export const config = { maxDuration: 300 };
@@ -82,6 +82,7 @@ TYPES DE DOCUMENT (doctype) :
 - cp_fr : communiqué de presse en français ; cp_ar : communiqué en arabe (بلاغ) ; bilingue : correspondance FR/AR des communiqués
 - decision_ar : décision du Conseil en arabe (قرار)
 - lettre_ar : lettre en arabe ; lettre_fr : lettre en français ; lettres : règle commune aux lettres des deux langues
+- rapport : rapport d'instruction ; fiche : fiche de synthèse ; rapports_fiches : règle commune aux deux
 - tous : tous les documents
 CATÉGORIES : FORME (orthographe, typographie, formules, présentation), FOND (qualification, références juridiques, structure, cohérence), TERMINOLOGIE (termes consacrés), BILINGUE (cohérence entre versions).
 
@@ -111,7 +112,7 @@ ${existing}`;
 const PREFIX = {
   cp_fr: { FORME: 'F', FOND: 'D', TERMINOLOGIE: 'T', BILINGUE: 'B' }, cp_ar: 'A',
   decision_ar: { FORME: 'DEC-F', FOND: 'DEC-S', TERMINOLOGIE: 'DEC-T', BILINGUE: 'DEC-T' },
-  lettre_ar: 'LA', lettre_fr: 'LF', lettres: 'LG', tous: 'G', bilingue: { TERMINOLOGIE: 'T', BILINGUE: 'B', FORME: 'B', FOND: 'B' },
+  lettre_ar: 'LA', lettre_fr: 'LF', lettres: 'LG', rapport: 'R', rapports_fiches: 'R', fiche: 'FI', tous: 'G', bilingue: { TERMINOLOGIE: 'T', BILINGUE: 'B', FORME: 'B', FOND: 'B' },
 };
 export function nextCode(doctype, category, consignes) {
   const p = PREFIX[doctype] || 'X';

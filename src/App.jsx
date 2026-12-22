@@ -76,7 +76,7 @@ Le Conseil de la Concurrence a reçu la notification d'une opération de projet 
 
 Fait à Rabat le 23 avril 2026`;
 
-const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",fiche:"Fiche de synthèse",tous:"Tous"};
+const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",fiche:"Fiche de synthèse",rapports_fiches:"Rapports et fiches de synthèse",tous:"Tous"};
 const CAT_BG = {FORME:"#dbeafe",FOND:"#fdf5e0",TERMINOLOGIE:"#e8f5ec",BILINGUE:"#f0e8f8"};
 const CAT_FG = {FORME:"#1e40af",FOND:"#7a4a00",TERMINOLOGIE:"#1a5c2a",BILINGUE:"#4a1a6e"};
 const TYPE_BORDER = {forme:"#3b82f6",fond:C.gold,terminologie:C.green,bilingue:C.purple};
@@ -1933,7 +1933,7 @@ function ConsignesPage({consignes, setConsignes, infos, onSaveServer, onReloadSe
               </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
                 <FInput label="Code" field="code" ph="ex : F-01" form={form} setForm={setForm}/>
-                <FSel label="Type de document" field="doctype" opts={[["cp_fr","CP Français"],["cp_ar","بلاغ AR"],["bilingue","Bilingue"],["decision_ar","Décision AR"],["lettre_ar","Lettre AR"],["lettre_fr","Lettre FR"],["lettres","Lettres (FR et AR)"],["rapport","Rapport d'instruction"],["tous","Tous types"]]} form={form} setForm={setForm}/>
+                <FSel label="Type de document" field="doctype" opts={[["cp_fr","CP Français"],["cp_ar","بلاغ AR"],["bilingue","Bilingue"],["decision_ar","Décision AR"],["lettre_ar","Lettre AR"],["lettre_fr","Lettre FR"],["lettres","Lettres (FR et AR)"],["rapport","Rapport d'instruction"],["fiche","Fiche de synthèse"],["rapports_fiches","Rapports et fiches de synthèse"],["tous","Tous types"]]} form={form} setForm={setForm}/>
                 <div>
                 <div style={{fontSize:10.5,fontWeight:500,color:C.text2,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>Catégorie</div>
                 <select value={form.category||""} onChange={e => {

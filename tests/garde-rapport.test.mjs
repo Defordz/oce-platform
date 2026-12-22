@@ -16,7 +16,9 @@ test('rapports : corrections gardées', () => {
   assert.equal(horsRapport({ original: 'Sommaire ', suggested: 'Sommaire' }, T, 'cp_fr'), false);
 });
 
-import { REGLES_RAPPORT } from '../api/analyze.js';
+import SEED_R from '../lib/consignesSeed.js';
+import { appliesTo as applique } from '../api/analyze.js';
+const REGLES_RAPPORT = SEED_R.filter(c => applique(c, 'rapport') && c.doctype !== 'tous');
 const appliquer = t => REGLES_RAPPORT.reduce((x, c) => c.regex.reduce((y, p) => y.replace(new RegExp(p.find, p.flags), p.replace), x), t);
 
 test('rapports : règles fixes (numéros de lois et décrets, « il sera procédé »)', () => {

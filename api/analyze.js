@@ -37,7 +37,7 @@ function appliesTo(c, docType) {
   if (!c) return false;
   if (c.doctype === docType || c.doctype === 'tous') return true;
   if (isLetter(docType)) return c.doctype === 'lettres';
-  if (docType === 'rapport' || docType === 'fiche') return false;
+  if (docType === 'rapport' || docType === 'fiche') return c.doctype === 'rapports_fiches';
   return c.doctype === 'bilingue';
 }
 const SCOPE_LABELS = {
@@ -492,29 +492,6 @@ function mergeDedup(regexCorr, claudeCorr) {
   return out;
 }
 
-// Rapports d'instruction : règles fixes, appliquées sans modèle (et rappelées au modèle).
-export const REGLES_RAPPORT = [
-  { code: 'R-01', doctype: 'rapport', category: 'FORME', mode: 'regex', active: true, label: 'Numéro de loi ou de décret', text: "Numéros de lois et de décrets avec des tirets : « loi n° 104-12 », « décret n° 2-14-652 ».",
-    regex: [
-      { find: '\\b(loi n°) ?(\\d{1,3})\\.(\\d{2})\\b(?!\\.\\d)', replace: '$1 $2-$3', flags: 'g', label: 'loi n° 104.12 -> 104-12' },
-      { find: '\\b(décret n°) ?(\\d)\\.(\\d{2})\\.(\\d{2,3})\\b', replace: '$1 $2-$3-$4', flags: 'g', label: 'décret n° 2.14.652 -> 2-14-652' },
-      // Le chiffre qui suit fait partie de l'extrait (sinon la correction se poserait aussi là
-      // où l'espace existe déjà) ; les numéros à points sont traités par les deux règles ci-dessus.
-      { find: '\\b(loi|décret) n°(?!\\d{1,3}\\.\\d{2}(?!\\d)|\\d\\.\\d{2}\\.\\d)(\\d)', replace: '$1 n° $2', flags: 'g', label: 'espace après n°' },
-    ] },
-  { code: 'R-02', doctype: 'rapport', category: 'FORME', mode: 'regex', active: true, label: 'Tournure impersonnelle', text: "« il sera procédé » et non « sera procédé ».",
-    regex: [{ find: '(?<![Ii]l )\\bsera procédé(?![a-zà-ÿ])', replace: 'il sera procédé', flags: 'g', label: 'sera procédé -> il sera procédé' }] },
-];
-
-// Fiches de synthèse : règles des rapports, plus « prise de contrôle » et « août ». Les espaces des
-// guillemets sont corrigées dans le navigateur, sur tout le passage cité (src/fiche.js, FI-04).
-export const REGLES_FICHE = REGLES_RAPPORT.map(r => ({ ...r, doctype: 'fiche' })).concat([
-  { code: 'FI-05', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Prise de contrôle', text: "« prise de contrôle exclusif / conjoint », jamais « prise du contrôle ».",
-    regex: [{ find: '([Pp])rise du (contrôle (?:exclusif|conjoint))', replace: '$1rise de $2', flags: 'g', label: 'prise du contrôle -> prise de contrôle' }] },
-  { code: 'FI-06', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Mois d\'août', text: "« août » avec son accent.",
-    regex: [{ find: '(?<![A-Za-zÀ-ÿ])([Aa])out(?![A-Za-zÀ-ÿ])', replace: '$1oût', flags: 'g', label: 'aout -> août' }] },
-]);
-
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -530,8 +507,7 @@ export default async function handler(req, res) {
   const { text, opts, dates, envoi } = body;
   const verifierEnLigne = isLetter(body.docType) && body.verifierEnLigne !== false;
   const docType = body.docType || 'cp_fr';
-  const consignes = docType === 'rapport' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_RAPPORT)
-    : docType === 'fiche' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_FICHE) : body.consignes;
+  const consignes = body.consignes;
   if (!text || typeof text !== 'string') {
     return res.status(400).json({ error: "Champ 'text' manquant ou invalide." });
   }
