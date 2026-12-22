@@ -31,7 +31,7 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
-import { NOUVEAUTES, nouveautesVues, marquerVues, enAvant } from "./nouveautes.js";
+import { NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
 
 // ── PALETTE ──
 const C = {
@@ -144,9 +144,10 @@ const btnSecondaire = {minHeight:34,padding:"0 12px",borderRadius:6,border:`1px 
 // Fenêtre « Nouvelle version » : <dialog> natif (touche Échap, focus gardé dans la fenêtre).
 function NouveautesDialog({onClose, onEssayer}) {
   const ref = useRef(null);
+  const [plus, setPlus] = useState(false);
   useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
   return (
-    <dialog ref={ref} className="oce-nouveautes" aria-labelledby="oce-nouveautes-titre" onClose={onClose} onClick={e => { if (e.target === ref.current) ref.current.close(); }}
+    <dialog ref={ref} className="oce-nouveautes" aria-labelledby="oce-nouveautes-titre" onClose={() => onClose(plus)} onClick={e => { if (e.target === ref.current) ref.current.close(); }}
       style={{width:520,maxWidth:"calc(100vw - 32px)",maxHeight:"calc(100vh - 32px)",padding:0,border:0,borderTop:`4px solid ${C.gold}`,borderRadius:10,background:"#fff",color:C.text,boxShadow:"0 24px 70px rgba(18,40,79,.28)"}}>
       <div style={{padding:"26px 30px 24px"}}>
         <div style={{fontSize:13,fontWeight:500,color:C.text2,marginBottom:4}}>{NOUVEAUTES.date}</div>
@@ -166,6 +167,9 @@ function NouveautesDialog({onClose, onEssayer}) {
           <button type="button" autoFocus onClick={() => { onEssayer(); ref.current.close(); }} style={{flex:"1 1 200px",minHeight:46,border:"none",borderRadius:6,background:C.navy,color:"#fff",fontSize:15,fontWeight:600,cursor:"pointer"}}>Essayer l'envoi groupé</button>
           <button type="button" onClick={() => ref.current.close()} style={{...btnSecondaire,minHeight:46,flex:"0 1 130px",justifyContent:"center",fontSize:15}}>Fermer</button>
         </div>
+        <label style={{display:"flex",alignItems:"center",gap:9,minHeight:24,marginTop:16,fontSize:13.5,color:C.text2,cursor:"pointer"}}>
+          <input type="checkbox" checked={plus} onChange={e => setPlus(e.target.checked)} style={{width:16,height:16,accentColor:C.navy}}/> Ne plus afficher ce message
+        </label>
       </div>
     </dialog>
   );
@@ -2332,7 +2336,7 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [nouveautes, setNouveautes] = useState(() => !nouveautesVues());
+  const [nouveautes, setNouveautes] = useState(() => nouveautesAAfficher());
 
   // Charge les consignes depuis le serveur (source unique).
   const loadConsignes = async () => {
@@ -2395,7 +2399,7 @@ export default function App() {
           {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
         </main>
       </div>
-      {nouveautes && <NouveautesDialog onClose={() => { marquerVues(); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
+      {nouveautes && <NouveautesDialog onClose={plusAfficher => { marquerVues(plusAfficher); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
     </>
   );
 }
