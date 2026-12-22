@@ -31,6 +31,7 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
+import { NOUVEAUTES, nouveautesVues, marquerVues } from "./nouveautes.js";
 
 // ── PALETTE ──
 const C = {
@@ -109,6 +110,7 @@ const ICONES = {
   doc: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>,
   liste: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></>,
   telecharger: <path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>,
+  horloge: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></>,
   exporter: <path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>,
   alerte: <><path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/></>,
   ok: <path d="M5 12.5l4.5 4.5L19 7"/>,
@@ -139,7 +141,37 @@ const btnIcone = (on, sorte) => {
 };
 const btnSecondaire = {minHeight:34,padding:"0 12px",borderRadius:6,border:`1px solid ${C.border2}`,background:"#fff",color:C.navy,fontSize: 13,fontWeight:500,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6};
 
-function Sidebar({page, setPage}) {
+// Fenêtre « Nouvelle version » : <dialog> natif (touche Échap, focus gardé dans la fenêtre).
+function NouveautesDialog({onClose, onEssayer}) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="oce-nouveautes" aria-labelledby="oce-nouveautes-titre" onClose={onClose} onClick={e => { if (e.target === ref.current) ref.current.close(); }}
+      style={{width:520,maxWidth:"calc(100vw - 32px)",maxHeight:"calc(100vh - 32px)",padding:0,border:0,borderTop:`4px solid ${C.gold}`,borderRadius:10,background:"#fff",color:C.text,boxShadow:"0 24px 70px rgba(18,40,79,.28)"}}>
+      <div style={{padding:"26px 30px 24px"}}>
+        <div style={{fontSize:13,fontWeight:500,color:C.text2,marginBottom:4}}>{NOUVEAUTES.date}</div>
+        <h2 id="oce-nouveautes-titre" style={{...H2,fontSize:24,marginBottom:20}}>{NOUVEAUTES.titre}</h2>
+        <ul style={{listStyle:"none",margin:0,padding:0,display:"flex",flexDirection:"column",gap:16}}>
+          {NOUVEAUTES.points.map(p => (
+            <li key={p.titre} style={{display:"flex",gap:14}}>
+              <span style={{width:36,height:36,borderRadius:8,background:C.blueLight,color:C.navy,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={p.icone} size={18}/></span>
+              <div>
+                <div style={{fontSize:15,fontWeight:600,color:C.navy}}>{p.titre}</div>
+                <div style={{fontSize:14,color:C.text2,lineHeight:1.5,marginTop:2}}>{p.texte}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:26}}>
+          <button type="button" autoFocus onClick={() => { onEssayer(); ref.current.close(); }} style={{flex:"1 1 200px",minHeight:46,border:"none",borderRadius:6,background:C.navy,color:"#fff",fontSize:15,fontWeight:600,cursor:"pointer"}}>Essayer l'envoi groupé</button>
+          <button type="button" onClick={() => ref.current.close()} style={{...btnSecondaire,minHeight:46,flex:"0 1 130px",justifyContent:"center",fontSize:15}}>Fermer</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function Sidebar({page, setPage, onNouveautes}) {
   const item = (id, label) => {
     const on = page === id;
     return (
@@ -157,6 +189,7 @@ function Sidebar({page, setPage}) {
           <img src={LOGO_CC} alt="Conseil de la concurrence" style={{width:"100%",maxWidth:186,height:"auto",display:"block"}}/>
         </div>
         <div style={{marginTop:13,fontSize: 11,letterSpacing:".08em",textTransform:"uppercase",color:"#C9D3E6"}}>Correction OCE · version 2</div>
+        <button type="button" onClick={onNouveautes} style={{marginTop:6,padding:0,border:0,background:"transparent",color:"#DCE3F0",fontSize:12.5,textDecoration:"underline",textUnderlineOffset:3,cursor:"pointer"}}>Voir les nouveautés</button>
       </div>
       <nav aria-label="Navigation principale" style={{display:"flex",flexDirection:"column",gap:2,padding:"4px 12px 20px"}}>
         {rubrique("Rapporteur")}
@@ -2293,6 +2326,7 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [nouveautes, setNouveautes] = useState(() => !nouveautesVues());
 
   // Charge les consignes depuis le serveur (source unique).
   const loadConsignes = async () => {
@@ -2341,7 +2375,7 @@ export default function App() {
   return (
     <>
       <div style={{display:"flex",height:"100vh",overflow:"hidden",background:C.cream}}>
-        <Sidebar page={page} setPage={setPage}/>
+        <Sidebar page={page} setPage={setPage} onNouveautes={() => setNouveautes(true)}/>
         <main style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
           {page==="correction"    && <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="decisions"     && <CorrectionPage variant="decision" consignes={consignes} history={history} setHistory={setHistory}/>}
@@ -2355,6 +2389,7 @@ export default function App() {
           {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
         </main>
       </div>
+      {nouveautes && <NouveautesDialog onClose={() => { marquerVues(); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
     </>
   );
 }
