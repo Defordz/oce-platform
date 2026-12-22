@@ -114,3 +114,28 @@ test('refus du modèle : message clair, sans relance ; réponse tronquée : rela
     assert.equal(envois[0].output_config.effort, 'high');
   } finally { globalThis.fetch = saved; }
 });
+
+test('guillemets arabes laissés à l’auteur, immatriculation jamais retirée (essais Opus 5.6 du 22/12/2026)', async () => {
+  process.env.ANTHROPIC_API_KEY = 'k';
+  const { default: handler, garderGuillemets } = await import('../api/analyze.js');
+  const saved = globalThis.fetch;
+  const lance = async (docType, text, corrections) => {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'rapport_corrections', input: { controle_societes: [], controle_sens: [], synthese: 's', score: 7, corrections: corrections.map(c => ({ type: 'forme', code: '', reason: 'x', ...c })) } }] }) });
+    const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
+    await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType, opts: { forme: true }, consignes: [], text } }, res);
+    return res.body.corrections.map(c => c.suggested);
+  };
+  try {
+    assert.deepEqual(await lance('cp_ar', 'رهن إشارة العموم "ملخص العملية" أدناه، ومسجلة لدى غرفة التجارة تحت رقم 12، خاضعة للقانون الاسباني.', [
+      { original: '"ملخص العملية"', suggested: '«ملخص العملية»' },
+      { original: 'ومسجلة لدى غرفة التجارة تحت رقم 12', suggested: 'ومسجلة تحت رقم 12' },
+      { original: 'الاسباني', suggested: 'الإسباني' }]), ['الإسباني']);
+    assert.deepEqual(await lance('cp_fr', 'La société est immatriculée auprès de la Chambre de commerce sous le numéro NL8.', [
+      { original: 'immatriculée auprès de la Chambre de commerce sous le numéro NL8', suggested: 'dont le numéro est NL8' }]), []);
+  } finally { globalThis.fetch = saved; }
+  // Paire dépareillée : la correction est conservée ; en français, rien ne change.
+  const mixte = { original: '«Cinven"', suggested: '«Cinven»' };
+  assert.equal(garderGuillemets(mixte, 'cp_ar'), mixte);
+  const fr = { original: '"Cinven"', suggested: '« Cinven »' };
+  assert.equal(garderGuillemets(fr, 'cp_fr'), fr);
+});
