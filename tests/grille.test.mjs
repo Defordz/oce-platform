@@ -139,3 +139,13 @@ test('guillemets arabes laissés à l’auteur, immatriculation jamais retirée 
   const fr = { original: '"Cinven"', suggested: '« Cinven »' };
   assert.equal(garderGuillemets(fr, 'cp_fr'), fr);
 });
+
+test('« sis » n’est jamais remplacé par « situé à » (essais Opus 5.6 du 22/12/2026)', async () => {
+  const { garderSis, harmonizeWithRules } = await import('../api/analyze.js');
+  const g = (original, suggested) => garderSis({ original, suggested }, 'cp_fr').suggested;
+  assert.equal(g('est sis Rembrandtsplein 1', 'est situé à Rembrandtsplein 1'), 'est sis Rembrandtsplein 1');
+  assert.equal(g('est sis au 12 rue X , Paris', 'est situé au 12 rue X, Paris'), 'est sis au 12 rue X, Paris');
+  assert.equal(g('le siege est sis à Madrid', 'le siège est situé à Madrid'), 'le siège est sis à Madrid');
+  assert.equal(g('le siège est à Casablanca', 'le siège est situé à Casablanca'), 'le siège est situé à Casablanca');
+  assert.deepEqual(harmonizeWithRules([garderSis({ original: 'est sis Rembrandtsplein', suggested: 'est situé à Rembrandtsplein' }, 'cp_fr')], 'cp_fr', seed), []);
+});

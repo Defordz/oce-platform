@@ -466,6 +466,14 @@ export function garderGuillemets(c, docType) {
 const IMMATRICULATION = [/immatricul/i, /chambre d[eu] commerce/i, /مسجل/, /غرفة التجارة/];
 export const perdImmatriculation = c => IMMATRICULATION.some(re => re.test(c.original || '') && !re.test(c.suggested || ''));
 
+// « dont le siège social est sis … » est correct (F-20) : le modèle, qui suit la formule de
+// D-04, le remplace par « situé à … ». On rétablit « sis » ; le reste de la correction est gardé.
+export function garderSis(c, docType) {
+  if (docType !== 'cp_fr' || !/\bsis\b/.test(c.original || '') || /\bsis\b/.test(c.suggested || '')) return c;
+  const re = /\bsis à /.test(c.original) ? /\bsitué(?= )/g : /\bsitué(?: à)?(?= )/g;
+  return { ...c, suggested: String(c.suggested || '').replace(re, 'sis') };
+}
+
 function mergeDedup(regexCorr, claudeCorr) {
   const norm = s => String(s || '')
     .replace(/[\u00a0\s]+/g, ' ')
@@ -585,7 +593,7 @@ export default async function handler(req, res) {
       return parRegles !== ctx && n(parRegles) === n(parModele);
     };
     const filtered = realigned.filter(c => c && !(PLACEHOLDER.test(c.suggested || '') && !PLACEHOLDER.test(c.original || '')) && !regleSeule(c) && !horsRapport(c, text, docType) && !(isCommunique(docType) && perdImmatriculation(c)))
-      .map(c => garderGuillemets(c, docType));
+      .map(c => garderSis(garderGuillemets(c, docType), docType));
     const claudeCorr = harmonizeWithRules(filtered, docType, consignes)
       .filter(c => !touchesExclusive(c)).map(aligne).filter(c => c.suggested.replace(/\s+/g, ' ').trim() !== c.original.replace(/\s+/g, ' ').trim());
     // Décisions : le bloc des signatures (après « تم التداول ») n'est jamais retouché.
