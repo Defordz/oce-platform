@@ -31,6 +31,8 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
+import { NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
+import { signaler } from "./usage.js";
 
 // ── PALETTE ──
 const C = {
@@ -74,7 +76,7 @@ Le Conseil de la Concurrence a reçu la notification d'une opération de projet 
 
 Fait à Rabat le 23 avril 2026`;
 
-const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",fiche:"Fiche de synthèse",tous:"Tous"};
+const TYPE_LABELS = {cp_fr:"CP Français",cp_ar:"بلاغ AR",bilingue:"Bilingue",decision_ar:"Décision AR",lettre_ar:"Lettre AR",lettre_fr:"Lettre FR",lettres:"Lettres (FR et AR)",rapport:"Rapport d'instruction",fiche:"Fiche de synthèse",rapports_fiches:"Rapports et fiches de synthèse",tous:"Tous"};
 const CAT_BG = {FORME:"#dbeafe",FOND:"#fdf5e0",TERMINOLOGIE:"#e8f5ec",BILINGUE:"#f0e8f8"};
 const CAT_FG = {FORME:"#1e40af",FOND:"#7a4a00",TERMINOLOGIE:"#1a5c2a",BILINGUE:"#4a1a6e"};
 const TYPE_BORDER = {forme:"#3b82f6",fond:C.gold,terminologie:C.green,bilingue:C.purple};
@@ -109,6 +111,7 @@ const ICONES = {
   doc: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>,
   liste: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></>,
   telecharger: <path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>,
+  horloge: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></>,
   exporter: <path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>,
   alerte: <><path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/></>,
   ok: <path d="M5 12.5l4.5 4.5L19 7"/>,
@@ -139,13 +142,53 @@ const btnIcone = (on, sorte) => {
 };
 const btnSecondaire = {minHeight:34,padding:"0 12px",borderRadius:6,border:`1px solid ${C.border2}`,background:"#fff",color:C.navy,fontSize: 13,fontWeight:500,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6};
 
-function Sidebar({page, setPage}) {
+// Fenêtre « Nouvelle version » : <dialog> natif (touche Échap, focus gardé dans la fenêtre).
+function NouveautesDialog({onClose, onEssayer}) {
+  const ref = useRef(null);
+  const [plus, setPlus] = useState(false);
+  useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="oce-nouveautes" aria-labelledby="oce-nouveautes-titre" onClose={() => onClose(plus)} onClick={e => { if (e.target === ref.current) ref.current.close(); }}
+      style={{width:520,maxWidth:"calc(100vw - 32px)",maxHeight:"calc(100vh - 32px)",padding:0,border:0,borderTop:`4px solid ${C.gold}`,borderRadius:10,background:"#fff",color:C.text,boxShadow:"0 24px 70px rgba(18,40,79,.28)"}}>
+      <div style={{padding:"26px 30px 24px"}}>
+        <div style={{fontSize:13,fontWeight:500,color:C.text2,marginBottom:4}}>{NOUVEAUTES.date}</div>
+        <h2 id="oce-nouveautes-titre" style={{...H2,fontSize:24,marginBottom:20}}>{NOUVEAUTES.titre}</h2>
+        <ul style={{listStyle:"none",margin:0,padding:0,display:"flex",flexDirection:"column",gap:16}}>
+          {NOUVEAUTES.points.map(p => (
+            <li key={p.titre} style={{display:"flex",gap:14}}>
+              <span style={{width:36,height:36,borderRadius:8,background:C.blueLight,color:C.navy,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={p.icone} size={18}/></span>
+              <div>
+                <div style={{fontSize:15,fontWeight:600,color:C.navy}}>{p.titre}</div>
+                <div style={{fontSize:14,color:C.text2,lineHeight:1.5,marginTop:2}}>{p.texte}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:26}}>
+          <button type="button" autoFocus onClick={() => { onEssayer(); ref.current.close(); }} style={{flex:"1 1 200px",minHeight:46,border:"none",borderRadius:6,background:C.navy,color:"#fff",fontSize:15,fontWeight:600,cursor:"pointer"}}>Essayer l'envoi groupé</button>
+          <button type="button" onClick={() => ref.current.close()} style={{...btnSecondaire,minHeight:46,flex:"0 1 130px",justifyContent:"center",fontSize:15}}>Fermer</button>
+        </div>
+        <label style={{display:"flex",alignItems:"center",gap:9,minHeight:24,marginTop:16,fontSize:13.5,color:C.text2,cursor:"pointer"}}>
+          <input type="checkbox" checked={plus} onChange={e => setPlus(e.target.checked)} style={{width:16,height:16,accentColor:C.navy}}/> Ne plus afficher ce message
+        </label>
+      </div>
+    </dialog>
+  );
+}
+
+function Sidebar({page, setPage, onNouveautes}) {
   const item = (id, label) => {
     const on = page === id;
     return (
       <button type="button" className="oce-nav" onClick={() => setPage(id)} aria-current={on ? "page" : undefined}
         style={{display:"block",width:"100%",textAlign:"left",border:0,cursor:"pointer",padding:"9px 12px",borderRadius:6,background:on ? "rgba(255,255,255,.12)" : "transparent",boxShadow:on ? `inset 3px 0 0 ${C.gold}` : "none",color:on ? "#fff" : "#DCE3F0",fontSize: 13.5,fontWeight:on ? 500 : 400,lineHeight:1.4,transition:"background .15s"}}>
-        {label}
+        {enAvant(id) ? (
+          <span style={{display:"flex",alignItems:"center",gap:8}}>
+            <svg className={on ? undefined : "oce-etoile"} width="16" height="16" viewBox="0 0 24 24" fill={C.gold} aria-hidden="true" style={{flexShrink:0}}><path d="M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
+            <span style={{fontWeight:600,color:"#fff"}}>{label}</span>
+            <span style={{marginLeft:"auto",padding:"2px 8px",borderRadius:999,background:C.gold,color:C.navy,fontSize:11.5,fontWeight:600,lineHeight:1.4}}>Nouveau</span>
+          </span>
+        ) : label}
       </button>
     );
   };
@@ -157,10 +200,12 @@ function Sidebar({page, setPage}) {
           <img src={LOGO_CC} alt="Conseil de la concurrence" style={{width:"100%",maxWidth:186,height:"auto",display:"block"}}/>
         </div>
         <div style={{marginTop:13,fontSize: 11,letterSpacing:".08em",textTransform:"uppercase",color:"#C9D3E6"}}>Correction OCE · version 2</div>
+        <button type="button" onClick={onNouveautes} style={{marginTop:6,padding:0,border:0,background:"transparent",color:"#DCE3F0",fontSize:12.5,textDecoration:"underline",textUnderlineOffset:3,cursor:"pointer"}}>Voir les nouveautés</button>
       </div>
       <nav aria-label="Navigation principale" style={{display:"flex",flexDirection:"column",gap:2,padding:"4px 12px 20px"}}>
         {rubrique("Rapporteur")}
         {item("correction","Communiqués")}
+        {item("bilingue","Envoi groupé")}
         {item("decisions","Décisions")}
         {item("lettres","Lettres")}
         {item("rapports","Rapports d'instruction")}
@@ -278,6 +323,17 @@ function diffIslands(a, b) {
     }
     merged.push({ start: isl.start, del: isl.del, ins: isl.ins });
   }
+  // Numéro à points ou à tirets (loi 104.12, décret 2.14.652) : il est barré et réécrit en
+  // entier. Marqué par morceaux (« 1 », « 2.104 » barré, « 04.12 » ajouté), il restait
+  // illisible dans un paragraphe arabe et semblait toujours à l'envers.
+  for (const m of a.matchAll(/\d+(?:[.\-]\d+)+/g)) {
+    const d = m.index, f = d + m[0].length;
+    const dedans = merged.filter(x => x.start < f && x.start + x.del.length > d || (!x.del && x.start > d && x.start < f));
+    if (dedans.length !== 1) continue;
+    const x = dedans[0], fin = x.start + x.del.length;
+    const g = a.slice(Math.min(d, x.start), x.start), dr = a.slice(fin, Math.max(f, fin));
+    x.start -= g.length; x.del = g + x.del + dr; x.ins = g + x.ins + dr;
+  }
   // Si la phrase est trop remaniee (diff tres fragmente), revenir a un simple
   // remplacement global : une seule marque "ancien -> nouveau", lisible.
   if (merged.length > 8) return [{ start: 0, del: a, ins: b }];
@@ -340,16 +396,19 @@ function decouper(text, max = RAPPORT_PARTIE) {
   if (cur) parts.push(cur);
   return parts;
 }
-const NOMS_MODELES = { "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
+const NOMS_MODELES = { "claude-opus-5-6": "Opus 5.6", "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
 const dollars = v => (v == null ? "?" : v.toLocaleString("fr-FR", { minimumFractionDigits: v < 0.1 ? 3 : 2, maximumFractionDigits: v < 0.1 ? 3 : 2 }) + " $");
 const CAT_OBS = {contradiction:"Contradiction",chiffres:"Chiffres",renvoi:"Renvoi",omission:"Omission",dates:"Dates",denominations:"Dénominations",qualification:"Qualification",conclusion:"Conclusion",renvois:"Renvois",autre:"Observation"};
 
-function CorrectionPage({consignes, history, setHistory, variant}) {
+// embedded : page intégrée à l'envoi groupé (EnvoiGroupePage). Le fichier, le type,
+// les dates et le lancement viennent de la page parente ; l'appel à /api/analyze,
+// les consignes, les passes et l'export Word restent exactement ceux de la page seule.
+function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   const cfg = CORRECTION_VARIANTS[variant] || CORRECTION_VARIANTS.communique;
   // Rapports et fiches de synthèse : relecture de la langue (suivi des modifications)
   // et de la cohérence (commentaires Word). Seuls les rapports sont pseudonymisés.
   const relu = !!(cfg.rapport || cfg.fiche);
-  const [docType, setDocType] = useState(cfg.defaultType);
+  const [docType, setDocType] = useState((embedded && embedded.docType) || cfg.defaultType);
   const [fileName, setFileName] = useState("");
   const [fileContent, setFileContent] = useState("");
   const [fileBytes, setFileBytes] = useState(null);
@@ -379,7 +438,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   // Lettres : date d'envoi prevue (base des delais) et verification en ligne des denominations.
   const [envoi, setEnvoi] = useState(() => nextWorkingDay());
   const [verifierEnLigne, setVerifierEnLigne] = useState(true);
-  const modele = "claude-opus-5-5"; // comparé à Sonnet 5.5 le 13/11/2026 : Opus retenu
+  const modele = "claude-opus-5-6";
   const [verifications, setVerifications] = useState([]);
   const [destinataire, setDestinataire] = useState("auto");
   const [categorie, setCategorie] = useState(null);
@@ -397,10 +456,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const [notes, setNotes] = useState([]); // notes de bas de page du rapport
   const [docXmlRapport, setDocXmlRapport] = useState(null); // document.xml et styles.xml du rapport (tableaux, capitales)
   const [cout, setCout] = useState(null);  // coût réel de l'analyse, en dollars
-  // Modèle fixé, sans choix pour l'utilisateur : Opus 5.5, retenu après les essais du
+  // Modèle fixé, sans choix pour l'utilisateur : Opus, retenu après les essais du
   // 13/11 (Haiku : une faute sur six sur Kenta ; Sonnet : moins de fautes relevées et
   // des corrections fautives sur CVC/IFF). La cohérence passe aussi par Opus.
-  const modeleLangue = "claude-opus-5-5";
+  const modeleLangue = "claude-opus-5-6";
   // Rapports : noms des sociétés et des personnes remplacés par des codes avant l'envoi.
   const [pseudoOn, setPseudoOn] = useState(true);
   const [noms, setNoms] = useState([]);
@@ -611,7 +670,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ text, docType, opts, consignes, modele, dates: (hasDates && dateOn && pubDate) ? { publication: pubDate, deadline } : null,
+        body: JSON.stringify({ text, docType, opts, consignes, modele, dates: embedded ? (embedded.dates || null) : (hasDates && dateOn && pubDate) ? { publication: pubDate, deadline } : null,
           ...(cfg.letters ? { envoi, verifierEnLigne, destinataire } : {}) }),
       });
 
@@ -639,6 +698,15 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     }
     setPhase("results");
   };
+
+  // Envoi groupé : fichier déposé et lancement commandés par la page parente,
+  // état renvoyé à celle-ci (texte extrait pour la comparaison, nombre de corrections).
+  const embFile = embedded && embedded.file;
+  useEffect(() => { if (embFile) handleFile(embFile); }, [embFile]);
+  const embRun = embedded ? embedded.runId : 0;
+  useEffect(() => { if (embRun) analyze(); }, [embRun]);
+  const embStatus = embedded && embedded.onStatus;
+  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error, manques: notApplied.length, aVerifier: !!controleFinal && !controleFinal.ok }); }, [fileName, fileContent, phase, corrections.length, observations.length, error, notApplied, controleFinal]);
 
   const setStatus = (i, s) => setStatuses(p => ({...p, [i]: s}));
   const acceptAll = () => { const m = {}; corrections.forEach((_, i) => m[i] = "accepted"); setStatuses(m); };
@@ -924,16 +992,18 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       setError("Erreur lors de la génération du fichier : " + e.message);
     }
   };
+  // Envoi groupé : le bouton de téléchargement est aussi en haut de la page parente.
+  useEffect(() => { if (embedded && embedded.dl) embedded.dl.current = downloadWord; });
 
   return (
-    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
-      <PageHeader
+    <div style={embedded ? {display:"flex",flexDirection:"column"} : {display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      {!embedded && <PageHeader
         title={cfg.title}
         sub={cfg.sub}
-        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
-      />
+        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.filter(c => c.active !== false).length} consignes actives</span>}
+      />}
 
-      {error && <div role="alert" style={{margin:"16px 36px 0",padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
+      {error && <div role="alert" style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
       {cfg.letters && !consignes.some(c => c && c.active !== false && ["lettre_ar","lettre_fr","lettres"].includes(c.doctype)) && (
         <div style={{margin:"16px 36px 0",padding:"11px 16px",background:C.amberLight,border:`1px solid ${C.amberLine}`,borderRadius:8,fontSize: 13.5,color:C.text}}>
           Aucune consigne de lettre n'est chargée : seuls le modèle et les contrôles de dates s'appliqueront. Importez le fichier de consignes des lettres (Fiches de consignes · Importer JSON · Enregistrer sur le serveur), puis rechargez la page.
@@ -947,9 +1017,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         </div>
       )}
 
-      <div ref={zoneRef} style={{flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche */}
-        <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
+        {/* Gauche (masquée dans l'envoi groupé : la page parente porte le fichier, les dates et le bouton) */}
+        <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:16}}>
           <Card>
             <SLabel>{relu ? "1 · Document" : "Document à corriger"}</SLabel>
             <div
@@ -1407,6 +1477,44 @@ function HistoriquePage({history}) {
 }
 
 // ── DASHBOARD ──
+// Utilisation de la plateforme par tous (comptage anonyme, api/usage.js).
+function UtilisationCard() {
+  const [u, setU] = useState(null);
+  const [erreur, setErreur] = useState(false);
+  useEffect(() => {
+    fetch(`/api/usage?version=${NOUVEAUTES.id}`, { headers: authHeaders() })
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(setU).catch(() => setErreur(true));
+  }, []);
+  const max = u ? Math.max(1, ...u.jours.map(j => j.n)) : 1;
+  const jours = u ? u.jours.slice(-14) : [];
+  const jj = iso => { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); };
+  return (
+    <Card style={{flexShrink:0}}>
+      <h2 style={{...H2,fontSize:17}}>Utilisation par tous les collègues</h2>
+      <p style={{fontSize:12.5,color:C.text2,margin:"4px 0 14px",lineHeight:1.5}}>Depuis la version de {NOUVEAUTES.date.toLowerCase()}. Comptage anonyme par navigateur : une personne qui utilise deux ordinateurs compte deux fois.</p>
+      {erreur ? <div role="alert" style={{fontSize:13,color:C.red}}>Les chiffres n'ont pas pu être chargés. Rouvrez le tableau de bord pour réessayer.</div>
+        : !u ? <div style={{fontSize:13,color:C.text3}}>Chargement…</div>
+        : <>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:16}}>
+            {[[u.navigateurs,"navigateurs actifs"],[u.fenetre,"ont vu l'annonce"],[u.refus,"ont choisi « Ne plus afficher »"],[u.groupe,"ont utilisé l'envoi groupé"]].map(([n, label]) => (
+              <div key={label}><div style={{fontSize:26,fontWeight:600,color:C.navy,lineHeight:1.1}}>{n}</div><div style={{fontSize:12.5,color:C.text2,marginTop:2}}>{label}</div></div>
+            ))}
+          </div>
+          {jours.length > 0 && <div style={{marginTop:18}}>
+            <div style={{fontSize:13,fontWeight:600,color:C.navy,marginBottom:8}}>Navigateurs actifs par jour</div>
+            {jours.map(j => (
+              <div key={j.jour} style={{display:"flex",alignItems:"center",gap:10,fontSize:12.5,marginBottom:6}}>
+                <span style={{flex:"0 0 96px",color:C.text2}}>{jj(j.jour)}</span>
+                <div style={{flex:1,height:8,background:C.cream2,borderRadius:4}}><div style={{height:8,borderRadius:4,background:C.navy2,width:`${Math.round(100 * j.n / max)}%`}}/></div>
+                <span style={{minWidth:24,textAlign:"right",fontWeight:600,color:C.text}}>{j.n}</span>
+              </div>
+            ))}
+          </div>}
+        </>}
+    </Card>
+  );
+}
+
 function DashboardPage({history}) {
   const total = history.length;
   const totalCorr = history.reduce((s,h) => s+h.corrections, 0);
@@ -1424,6 +1532,8 @@ function DashboardPage({history}) {
     <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
       <PageHeader title="Tableau de bord" sub="Statistiques et erreurs fréquentes"/>
       <div style={{flex:1,overflowY:"auto",padding:"22px 36px 36px",display:"flex",flexDirection:"column",gap:14}}>
+        <UtilisationCard/>
+        <h2 style={{...H2,fontSize:17,marginTop:8}}>Votre session en cours</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:11}}>
           {[["doc",total,"Documents traités",C.blueLight,C.navy],["crayon",totalCorr,"Corrections totales",C.amberLight,C.amber],["ok",0,"Acceptées",C.greenLight,C.green],["etoile",avg,"Score moyen",C.cream2,C.navy]].map(([icon,num,label,bg,fg]) => (
             <div key={label} style={{background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,padding:"16px 18px",display:"flex",alignItems:"center",gap:13}}>
@@ -1503,7 +1613,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
   const endRef = useRef(null);
   useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({block:"end"}); }, [msgs, busy]);
   const last = [...msgs].reverse().find(m => m.consigne);
-  const light = consignes.map(c => ({code:c.code, doctype:c.doctype, mode:c.mode, label:c.label, active:c.active}));
+  const light = consignes.map(c => ({code:c.code, doctype:c.doctype, mode:c.mode, label:c.label, active:c.active, text:c.text, examples:c.examples, regex:c.regex}));
 
   const send = async () => {
     const text = input.trim(); if (!text || busy) return;
@@ -1514,7 +1624,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
       const r = await fetch("/api/assistant-consigne", {method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()}, body: JSON.stringify({messages: payload, consignes: light})});
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
-      setMsgs(m => [...m, {role:"assistant", content:d.message || "", consigne:d.consigne || null, essais:d.essais || [], doublon:d.doublon || ""}]);
+      setMsgs(m => [...m, {role:"assistant", content:d.message || "", consigne:d.consigne || null, essais:d.essais || [], doublon:d.doublon || "", alertes:d.alertes || []}]);
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
@@ -1533,6 +1643,7 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
     <div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"88%",background:m.role==="user"?C.navy:"#fff",color:m.role==="user"?"#fff":C.text,border:m.role==="user"?"none":`1px solid ${C.border}`,borderRadius:10,padding:"9px 12px",fontSize:13.5,lineHeight:1.55,whiteSpace:"pre-wrap"}}>
       <div dir="auto">{m.content}</div>
       {m.doublon && <div style={{marginTop:6,fontSize:12,color:C.amber}}>Consigne existante concernée : {m.doublon}</div>}
+      {(m.alertes || []).map((a, k) => <div key={k} dir="auto" role="alert" style={{marginTop:6,fontSize:12.5,color:C.red}}>À trancher avant d'ajouter : {a}</div>)}
       {m.consigne && (
         <div style={{marginTop:9,border:`1px solid ${C.border2}`,borderRadius:8,padding:"10px 12px",background:C.cream}}>
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:6}}>
@@ -1602,7 +1713,9 @@ function AssistantConsigne({consignes, onAdd, onClose}) {
 }
 
 // ── CONSIGNES ──
-function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) {
+function ConsignesPage({consignes, setConsignes, infos, onSaveServer, onReloadServer}) {
+  const inactives = consignes.filter(c => c.active === false).length;
+  const ORIGINE = { ajoutee: "Ajoutée par vous", modifiee: "Modifiée par vous" };
   const [selected, setSelected] = useState(null);
   const [filterType, setFilterType] = useState("");
   const [filterCat, setFilterCat] = useState("");
@@ -1706,7 +1819,7 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
     <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
       <PageHeader
         title="Fiches de consignes"
-        sub={`Règles de correction par type de document · ${consignes.length} consignes`}
+        sub={`Règles de correction par type de document · ${consignes.length} consignes${inactives ? `, dont ${inactives} inactive${inactives > 1 ? "s" : ""}` : ""}`}
         right={
           <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end"}}>
             <input
@@ -1763,6 +1876,11 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
       />
       {assistant && <AssistantConsigne consignes={consignes} onAdd={addFromAssistant} onClose={() => setAssistant(false)}/>}
       {serverMsg && <div style={{margin:"16px 36px 0",padding:"8px 14px",background:serverMsg.startsWith("Erreur")?C.redLight:C.greenLight,border:`1px solid ${serverMsg.startsWith("Erreur")?"#f5b7b7":"#a7d7b7"}`,borderRadius:8,fontSize:13.5,color:serverMsg.startsWith("Erreur")?C.red:C.green}}>{serverMsg}</div>}
+      {infos.controle && <div style={{margin:"16px 36px 0",padding:"9px 14px",background:infos.controle.length?C.amberLight:C.greenLight,borderRadius:8,fontSize:13.5,lineHeight:1.5,color:infos.controle.length?C.amber:C.green}}>
+        {infos.controle.length === 0 ? "✓ Contrôle de la liste enregistrée : aucun doublon ni contradiction détecté." : <>
+          <strong>{infos.controle.length} point{infos.controle.length>1?"s":""} à trancher dans la liste enregistrée</strong>
+          {infos.controle.map((a, k) => <div key={k} dir="auto">{a.genre === "doublon" ? "Doublon" : "Contradiction"} : {a.message}</div>)}</>}
+      </div>}
       <div style={{flex:1,padding:"20px 36px 28px",overflow:"hidden",display:"grid",gridTemplateColumns:"300px minmax(0,1fr)",gap:14}}>
         {/* Liste */}
         <div style={{background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",display:"flex",flexDirection:"column"}}>
@@ -1782,7 +1900,7 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
                 <span style={{fontSize:10.5,fontWeight:600,color:C.text3,minWidth:32,fontFamily:"monospace"}}>{c.code}</span>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:12,fontWeight:500,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{c.label}{c.active===false?" (inactive)":""}</div>
-                  <div style={{fontSize:10.5,color:C.text3,marginTop:1}}>{TYPE_LABELS[c.doctype]||c.doctype}</div>
+                  <div style={{fontSize:10.5,color:C.text3,marginTop:1}}>{TYPE_LABELS[c.doctype]||c.doctype}{infos.origines[c.code] && <strong style={{color:C.amber}}> · {ORIGINE[infos.origines[c.code]]}</strong>}</div>
                 </div>
                 <span style={{background:CAT_BG[c.category]||"#f0f0f0",color:CAT_FG[c.category]||"#555",padding:"1px 5px",borderRadius:20,fontSize:9,fontWeight:600,flexShrink:0}}>{c.category}</span>
               </div>
@@ -1815,7 +1933,7 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
               </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
                 <FInput label="Code" field="code" ph="ex : F-01" form={form} setForm={setForm}/>
-                <FSel label="Type de document" field="doctype" opts={[["cp_fr","CP Français"],["cp_ar","بلاغ AR"],["bilingue","Bilingue"],["decision_ar","Décision AR"],["lettre_ar","Lettre AR"],["lettre_fr","Lettre FR"],["lettres","Lettres (FR et AR)"],["rapport","Rapport d'instruction"],["tous","Tous types"]]} form={form} setForm={setForm}/>
+                <FSel label="Type de document" field="doctype" opts={[["cp_fr","CP Français"],["cp_ar","بلاغ AR"],["bilingue","Bilingue"],["decision_ar","Décision AR"],["lettre_ar","Lettre AR"],["lettre_fr","Lettre FR"],["lettres","Lettres (FR et AR)"],["rapport","Rapport d'instruction"],["fiche","Fiche de synthèse"],["rapports_fiches","Rapports et fiches de synthèse"],["tous","Tous types"]]} form={form} setForm={setForm}/>
                 <div>
                 <div style={{fontSize:10.5,fontWeight:500,color:C.text2,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>Catégorie</div>
                 <select value={form.category||""} onChange={e => {
@@ -1845,7 +1963,165 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
 
 // ── UTILISATEURS ──
 // ── ROOT ──
-function ComparaisonPage({consignes}) {
+// Envoi groupé d'un dossier : communiqué FR, communiqué AR et fiche de synthèse, chacun
+// facultatif (case à cocher). Un seul bouton lance, en parallèle, des traitements identiques
+// à ceux des pages séparées : une page Communiqués par version, la page Fiches de synthèse
+// et, quand les deux communiqués sont envoyés, la page Comparaison. Chaque document garde ses
+// propres appels au serveur : aucun n'est fusionné ni réduit.
+function EnvoiGroupePage({consignes, history, setHistory}) {
+  const [files, setFiles] = useState({});                              // fr, ar, fiche
+  const [coches, setCoches] = useState({ fr: false, ar: false, fiche: false, cmp: true });
+  const [runs, setRuns] = useState({ fr: 0, ar: 0, fiche: 0, cmp: 0 }); // un compteur par traitement : seuls les documents cochés partent
+  const [stFr, setStFr] = useState({});
+  const [stAr, setStAr] = useState({});
+  const [stFiche, setStFiche] = useState({});
+  const [stCmp, setStCmp] = useState({});
+  const [tab, setTab] = useState(null);
+  const [dateOn, setDateOn] = useState(true);
+  const [pubDate, setPubDate] = useState(() => nextThursday());
+  const [deadline, setDeadline] = useState(() => computeDeadline(nextThursday()));
+  const [deadlineManual, setDeadlineManual] = useState(false);
+  const refs = { fr: useRef(null), ar: useRef(null), fiche: useRef(null) };
+  const dl = { fr: useRef(null), ar: useRef(null), fiche: useRef(null), cmp: useRef(null) }; // téléchargement de chaque traitement
+  const st = { fr: stFr, ar: stAr, fiche: stFiche, cmp: stCmp };
+  const dates = dateOn && pubDate ? { publication: pubDate, deadline } : null;
+  const enCours = Object.values(st).some(x => x.phase === "loading");
+  const envoye = { fr: coches.fr && !!stFr.text, ar: coches.ar && !!stAr.text, fiche: coches.fiche && !!stFiche.text };
+  const deuxVersions = envoye.fr && envoye.ar;
+  envoye.cmp = deuxVersions && coches.cmp;
+  const nDocs = ["fr","ar","fiche"].filter(k => envoye[k]).length;
+  const pret = nDocs > 0 && !enCours;
+
+  // Déposer un fichier coche le document ; cocher sans fichier ouvre le choix du fichier.
+  const deposer = (k, f) => { if (!f || enCours) return; setFiles(p => ({ ...p, [k]: f })); setCoches(p => ({ ...p, [k]: true })); };
+  const cocher = k => { if (enCours) return; if (!files[k]) { refs[k].current.click(); return; } setCoches(p => ({ ...p, [k]: !p[k] })); };
+  const lancer = () => {
+    if (!pret) return;
+    signaler("groupe", authHeaders());
+    setRuns(r => Object.fromEntries(Object.keys(r).map(k => [k, r[k] + (envoye[k] ? 1 : 0)])));
+    if (!tab || !envoye[tab]) setTab(["fr","ar","fiche"].find(k => envoye[k]));
+  };
+
+  const zone = (k, titre, label, sub) => (
+    <Card>
+      <label style={{display:"flex",alignItems:"center",gap:9,marginBottom:10,fontSize:14,fontWeight:600,color:C.navy,cursor:enCours?"default":"pointer"}}>
+        <input type="checkbox" checked={coches[k]} disabled={enCours} onChange={() => cocher(k)} style={{width:17,height:17,accentColor:C.navy}}/>{titre}
+      </label>
+      <div role="button" tabIndex={0} aria-label={label}
+        onClick={() => !enCours && refs[k].current.click()}
+        onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && !enCours) { e.preventDefault(); refs[k].current.click(); } }}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); deposer(k, e.dataTransfer.files[0]); }}
+        style={{border:`1.5px dashed ${coches[k]?C.navy2:C.border2}`,background:coches[k]?C.blueLight:C.cream,opacity:files[k] && !coches[k] ? .6 : 1,borderRadius:8,padding:"18px 14px",textAlign:"center",cursor:enCours?"default":"pointer",transition:"all .2s"}}>
+        <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:6}}><Icon n="doc" size={26} stroke={1.5}/></div>
+        <div style={{fontSize:13.5,fontWeight:500,color:C.text,wordBreak:"break-word"}}>{st[k].fileName || label}</div>
+        <div style={{fontSize:12,color:C.text3,marginTop:3}}>{files[k] && !coches[k] ? "Non coché : ne sera pas envoyé" : sub}</div>
+      </div>
+      <input ref={refs[k]} type="file" accept=".docx,.doc,.txt" style={{display:"none"}} onChange={e => { deposer(k, e.target.files[0]); e.target.value = ""; }} />
+      {st[k].error && <div role="alert" style={{fontSize:12,color:C.red,marginTop:8}}>{st[k].error}</div>}
+    </Card>
+  );
+
+  const etat = (x, unite) => x.phase === "loading" ? <Spinner/> : x.phase === "results" ? <span style={{fontSize:12,fontWeight:600}}>{x.n} {unite}</span> : null;
+  const onglets = [["fr","Communiqué FR","corr."],["ar","Communiqué AR","corr."],["cmp","Écarts FR / AR","écart(s)"],["fiche","Fiche de synthèse","remarque(s)"]].filter(([k]) => runs[k] > 0);
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      <PageHeader
+        title="Envoi groupé"
+        sub="Communiqué FR, communiqué AR et fiche de synthèse en un seul envoi · Cochez les documents prêts"
+        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.filter(c => c.active !== false).length} consignes actives</span>}
+      />
+      <div style={{flex:1,overflowY:"auto",padding:"20px 36px 36px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr)) minmax(300px,1.3fr)",gap:16,alignItems:"stretch"}}>
+          {zone("fr", "Communiqué FR", "Déposer le communiqué FR", "Word (.docx) en français")}
+          {zone("ar", "Communiqué AR", "Déposer le communiqué AR", "Word (.docx) en arabe")}
+          {zone("fiche", "Fiche de synthèse", "Déposer la fiche de synthèse", "Word (.docx) en français")}
+          <Card>
+            <SLabel>Envoi</SLabel>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:deuxVersions?C.text:C.text3,cursor:deuxVersions?"pointer":"default",marginBottom:8}}>
+              <input type="checkbox" checked={deuxVersions && coches.cmp} disabled={!deuxVersions || enCours} onChange={e => setCoches(p => ({ ...p, cmp: e.target.checked }))}/> Comparer les versions FR et AR
+            </label>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.text,cursor:"pointer",marginBottom:8}}>
+              <input type="checkbox" checked={dateOn} onChange={e => setDateOn(e.target.checked)}/> Insérer ou rectifier les dates des communiqués
+            </label>
+            {dateOn && (
+              <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8}}>
+                <div>
+                  <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Publication</div>
+                  <input type="date" aria-label="Date de publication" value={pubDate} onChange={e => { setPubDate(e.target.value); if (!deadlineManual) setDeadline(computeDeadline(e.target.value)); }} style={{width:"100%",padding:"6px 4px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:12.5,color:C.text,boxSizing:"border-box"}}/>
+                  <div style={{fontSize:11,marginTop:3,color:pubDate && !isThursday(pubDate)?C.amber:C.text3}}>{formatLongFR(pubDate)}{pubDate && !isThursday(pubDate) ? " · pas un jeudi" : ""}</div>
+                </div>
+                <div>
+                  <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Date limite</div>
+                  <input type="date" aria-label="Date limite" value={deadline} onChange={e => { setDeadline(e.target.value); setDeadlineManual(true); }} style={{width:"100%",padding:"6px 4px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:12.5,color:C.text,boxSizing:"border-box"}}/>
+                  <div style={{fontSize:11,marginTop:3,color:C.text3}}>{formatLongFR(deadline)}{deadlineManual ? <> · <span onClick={() => { setDeadline(computeDeadline(pubDate)); setDeadlineManual(false); }} style={{color:C.navy2,textDecoration:"underline",cursor:"pointer"}}>recalculer</span></> : " · J+10"}</div>
+                </div>
+              </div>
+            )}
+            <button onClick={lancer} disabled={!pret} style={{width:"100%",marginTop:12,minHeight:46,padding:"10px",border:"none",borderRadius:6,background:pret?C.navy:"#8B93A3",color:"#fff",fontSize:14.5,fontWeight:500,cursor:pret?"pointer":"default",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+              {enCours ? <><Spinner/><span>Analyse en cours…</span></> : <span>{nDocs > 1 ? `Envoyer les ${nDocs} documents` : "Envoyer le document"}</span>}
+            </button>
+            {nDocs === 0 && <div style={{fontSize:11.5,color:C.text3,marginTop:6,textAlign:"center"}}>Déposez au moins un document.</div>}
+          </Card>
+        </div>
+
+        {/* Téléchargements en haut : chaque bouton s'active dès que son document est prêt. */}
+        {onglets.length > 0 && (
+          <div role="group" aria-label="Téléchargements" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginTop:16,alignItems:"start"}}>
+            {[["fr","Communiqué FR (.docx)"],["ar","Communiqué AR (.docx)"],["fiche","Fiche relue (.docx)"],["cmp","Rapport des écarts"]].filter(([k]) => runs[k] > 0).map(([k, label]) => {
+              const x = st[k], prete = x.phase === "results", word = k !== "cmp";
+              return (
+                <div key={k}>
+                  <button type="button" disabled={!prete} aria-label={`Télécharger : ${label}`} onClick={() => dl[k].current && dl[k].current()}
+                    style={{width:"100%",minHeight:50,padding:"10px 12px",border:word && prete ? "1px solid transparent" : `1px solid ${C.border2}`,borderRadius:8,background:!prete ? C.cream : word ? C.gold : "#fff",color:prete ? C.text : C.text3,fontSize:14.5,fontWeight:600,cursor:prete ? "pointer" : "default",display:"flex",alignItems:"center",justifyContent:"center",gap:9}}>
+                    {x.phase === "loading" ? <Spinner/> : <Icon n="telecharger" size={17}/>}{label}
+                  </button>
+                  {(x.manques > 0 || x.aVerifier) && (
+                    <button type="button" onClick={() => setTab(k)} style={{display:"block",width:"100%",border:0,background:"transparent",padding:"5px 2px 0",fontSize:12.5,color:C.amber,textAlign:"left",textDecoration:"underline",cursor:"pointer"}}>
+                      {x.manques > 0 ? `${x.manques} correction${x.manques > 1 ? "s" : ""} à faire à la main : voir en bas de l'onglet` : "Points à vérifier : voir en bas de l'onglet"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {onglets.length > 0 && <div role="tablist" style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:22,borderBottom:`1px solid ${C.border}`}}>
+          {onglets.map(([id,label,unite]) => (
+            <button key={id} role="tab" aria-selected={tab===id} onClick={() => setTab(id)}
+              style={{display:"flex",alignItems:"center",gap:8,padding:"9px 16px",border:"none",borderBottom:`2.5px solid ${tab===id?C.gold:"transparent"}`,background:"transparent",color:tab===id?C.navy:C.text2,fontSize:14,fontWeight:tab===id?600:500,cursor:"pointer",marginBottom:-1}}>
+              {label}{etat(st[id], unite)}
+            </button>
+          ))}
+        </div>}
+
+        {/* Toujours montées (elles lisent le fichier déposé), affichées une fois lancées. */}
+        <div style={{display:tab==="fr"?"block":"none"}}>
+          <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: files.fr, docType: "cp_fr", runId: runs.fr, dates, onStatus: setStFr, dl: dl.fr }}/>
+        </div>
+        <div style={{display:tab==="ar"?"block":"none"}}>
+          <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr, dl: dl.ar }}/>
+        </div>
+        <div style={{display:tab==="fiche"?"block":"none"}}>
+          <CorrectionPage variant="fiche" consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche }}/>
+        </div>
+        <div style={{display:tab==="cmp"?"block":"none"}}>
+          <ComparaisonPage consignes={consignes}
+            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId: runs.cmp, onStatus: setStCmp, dl: dl.cmp }}/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// embedded : comparaison intégrée à l'envoi groupé. Les textes viennent des deux
+// pages de correction (même extraction), l'appel à /api/compare est inchangé.
+function ComparaisonPage({consignes, embedded}) {
   const [frName, setFrName] = useState("");
   const [frText, setFrText] = useState("");
   const [arName, setArName] = useState("");
@@ -1897,13 +2173,14 @@ function ComparaisonPage({consignes}) {
 
   const compare = async () => {
     setError("");
-    if (!frText || !arText) { setError("Charge les deux fichiers : la version française et la version arabe."); return; }
+    const textFr = embedded ? embedded.textFr : frText, textAr = embedded ? embedded.textAr : arText;
+    if (!textFr || !textAr) { setError("Charge les deux fichiers : la version française et la version arabe."); return; }
     setPhase("loading");
     try {
       const res = await fetch("/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ textFr: frText, textAr: arText, consignes }),
+        body: JSON.stringify({ textFr, textAr, consignes }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || ("HTTP " + res.status)); }
       const d = await res.json();
@@ -1915,6 +2192,11 @@ function ComparaisonPage({consignes}) {
       setPhase("idle");
     }
   };
+
+  const embRun = embedded ? embedded.runId : 0;
+  useEffect(() => { if (embRun) compare(); }, [embRun]);
+  const embStatus = embedded && embedded.onStatus;
+  useEffect(() => { if (embStatus) embStatus({ phase, n: discrepancies.length, error }); }, [phase, discrepancies.length, error]);
 
   const CATB = { chiffre:["#dbeafe","#1e40af"], date:["#fdf5e0","#7a4a00"], qualification:["#f0e8f8","#4a1a6e"], terminologie:["#e8f5ec","#1a5c2a"], autre:["#ece9e0","#5a5a4a"] };
   const CATL = { chiffre:"CHIFFRE", date:"DATE", qualification:"QUALIFICATION", terminologie:"TERMINOLOGIE", autre:"AUTRE" };
@@ -1937,7 +2219,7 @@ h1{font-size:20px;color:#0f2650}.meta{font-size:12px;color:#6a6a7a;margin-bottom
 table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border:1px solid #d8d3c8;padding:7px 9px;text-align:left;vertical-align:top}
 th{background:#0f2650;color:#fff;font-weight:600}.cat{font-variant:small-caps;color:#1e40af}.note{color:#4a4a6a}.ok{color:#1a5c2a;font-size:14px}</style></head>
 <body><h1>Rapport de comparaison bilingue FR / AR</h1>
-<div class="meta">FR : ${esc(frName||"version française")} &nbsp;·&nbsp; AR : ${esc(arName||"version arabe")} &nbsp;·&nbsp; ${discrepancies.length} écart(s)</div>
+<div class="meta">FR : ${esc((embedded ? embedded.frName : frName)||"version française")} &nbsp;·&nbsp; AR : ${esc((embedded ? embedded.arName : arName)||"version arabe")} &nbsp;·&nbsp; ${discrepancies.length} écart(s)</div>
 ${summary ? `<div class="sum">${esc(summary)}</div>` : ""}
 ${body}</body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -1946,6 +2228,7 @@ ${body}</body></html>`;
     a.href = url; a.download = "comparaison_bilingue.html"; a.click();
     URL.revokeObjectURL(url);
   };
+  useEffect(() => { if (embedded && embedded.dl) embedded.dl.current = exportReport; });
 
   const dropZone = (name, onFile, ref, label, sub) => (
     <div
@@ -1962,18 +2245,18 @@ ${body}</body></html>`;
   );
 
   return (
-    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
-      <PageHeader
+    <div style={embedded ? {display:"flex",flexDirection:"column"} : {display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      {!embedded && <PageHeader
         title="Comparaison des communiqués FR et AR"
         sub="Charger la version FR et la version AR · Rapport des écarts entre les deux"
         right={<span style={{fontSize:11,padding:"3px 10px",background:C.cream2,border:`1px solid ${C.border}`,borderRadius:20,color:C.text2}}>FR ↔ AR</span>}
-      />
+      />}
 
-      {error && <div style={{margin:"16px 36px 0",padding:"10px 14px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
+      {error && <div style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"10px 14px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
 
-      <div ref={zoneRef} style={{flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche : les deux fichiers */}
-        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
+        {/* Gauche : les deux fichiers (masquée dans l'envoi groupé) */}
+        <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:12}}>
           <Card>
             <SLabel>Version française</SLabel>
             {dropZone(frName, handleFr, frRef, "Déposer le communiqué FR", "Word (.docx) en français")}
@@ -2100,16 +2383,18 @@ function LoginScreen({ onSuccess }) {
 export default function App() {
   const [page, setPage] = useState("correction");
   const [consignes, setConsignes] = useState(DEFAULT_CONSIGNES);
+  const [infosConsignes, setInfosConsignes] = useState({ origines: {}, controle: null }); // calculées par le serveur sur la liste enregistrée
   const [history, setHistory] = useState([]);
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [nouveautes, setNouveautes] = useState(() => nouveautesAAfficher());
 
   // Charge les consignes depuis le serveur (source unique).
   const loadConsignes = async () => {
     const r = await fetch("/api/consignes", { headers: { ...authHeaders() } });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
-    if (Array.isArray(d.consignes)) setConsignes(d.consignes);
+    if (Array.isArray(d.consignes)) { setConsignes(d.consignes); setInfosConsignes({ origines: d.origines || {}, controle: d.controle || null }); }
   };
 
   // Au demarrage : valide un mot de passe deja en session, le cas echeant.
@@ -2124,6 +2409,9 @@ export default function App() {
     })();
   }, []);
 
+  // Comptage anonyme : une visite par jour et par navigateur.
+  useEffect(() => { if (authed) signaler(nouveautes ? "fenetre" : "visite", authHeaders()); }, [authed]);
+
   // Charge les consignes une fois connecte.
   useEffect(() => {
     if (authed) loadConsignes().catch(e => console.warn("Consignes : lecture serveur impossible, repli local.", e));
@@ -2137,7 +2425,8 @@ export default function App() {
       body: JSON.stringify({ consignes: liste }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    if (!r.ok) throw new Error([d.error || ("HTTP " + r.status), d.detail].filter(Boolean).join(" : "));
+    setInfosConsignes({ origines: d.origines || {}, controle: d.controle || null });
     return d;
   };
 
@@ -2151,19 +2440,21 @@ export default function App() {
   return (
     <>
       <div style={{display:"flex",height:"100vh",overflow:"hidden",background:C.cream}}>
-        <Sidebar page={page} setPage={setPage}/>
+        <Sidebar page={page} setPage={setPage} onNouveautes={() => setNouveautes(true)}/>
         <main style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
           {page==="correction"    && <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="decisions"     && <CorrectionPage variant="decision" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="lettres"       && <CorrectionPage variant="lettre" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="rapports"      && <CorrectionPage variant="rapport" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="fiches"        && <CorrectionPage key="fiche" variant="fiche" consignes={consignes} history={history} setHistory={setHistory}/>}
+          {page==="bilingue"      && <EnvoiGroupePage consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}
-          {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
+          {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} infos={infosConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
         </main>
       </div>
+      {nouveautes && <NouveautesDialog onClose={plusAfficher => { marquerVues(plusAfficher); if (plusAfficher) signaler("refus", authHeaders()); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
     </>
   );
 }

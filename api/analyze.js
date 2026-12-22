@@ -4,7 +4,7 @@
 // Trois passes fusionnees : dates (deterministe), regex (deterministe), Claude (jugement).
 
 import { requireAppPassword } from '../lib/auth.js';
-import { callStructured } from '../lib/anthropic.js';
+import { callStructured, MODEL } from '../lib/anthropic.js';
 import { runDatePass } from '../lib/dates.js';
 import { runLetterChecks, letterCorrections, letterAddressee, applyLetterFormulas } from '../lib/lettres.js';
 import { verifyEntities } from '../lib/verify.js';
@@ -37,7 +37,7 @@ function appliesTo(c, docType) {
   if (!c) return false;
   if (c.doctype === docType || c.doctype === 'tous') return true;
   if (isLetter(docType)) return c.doctype === 'lettres';
-  if (docType === 'rapport' || docType === 'fiche') return false;
+  if (docType === 'rapport' || docType === 'fiche') return c.doctype === 'rapports_fiches';
   return c.doctype === 'bilingue';
 }
 const SCOPE_LABELS = {
@@ -87,7 +87,7 @@ const GRILLE = {
         societe: { type: 'string' },
         forme_juridique: { type: 'string', enum: ['indiquee', 'manquante', 'sans_objet'], description: "« manquante » seulement si le nom porte une forme sans ambiguïté (SA, S.A., SAS, SARL, AG, GmbH, S.p.A., S.A.U., SE) et que la description ne l'écrit pas. « Co., Ltd », « Ltd », « Inc. », « LLC » ou aucun sigle : « sans_objet »." },
         droit_applicable: { type: 'string', enum: ['conforme', 'a_corriger', 'absent', 'sans_objet'], description: "Formule consacrée : « de droit [pays] » / « خاضعة للقانون [البلد] »." },
-        immatriculation: { type: 'string', enum: ['conforme', 'a_corriger', 'absente', 'sans_objet'], description: "Formule consacrée : « immatriculée au Registre du Commerce de [ville] sous le numéro … » / « مسجلة في السجل التجاري ب… تحت رقم … ». « a_corriger » seulement pour une formule fautive ; une précision supplémentaire (tribunal tenant le registre, « Registre du commerce et des sociétés » d'un pays étranger) est conforme et ne se retire jamais." },
+        immatriculation: { type: 'string', enum: ['conforme', 'a_corriger', 'absente', 'sans_objet'], description: "Formule consacrée : « immatriculée au Registre du Commerce de [ville] sous le numéro … » / « مسجلة في السجل التجاري ب… تحت رقم … ». « a_corriger » seulement pour une formule fautive ; une précision supplémentaire (tribunal ou chambre de commerce tenant le registre, « Registre du commerce et des sociétés » d'un pays étranger, numéro fiscal donné comme numéro d'immatriculation) est conforme et ne se retire jamais." },
         denomination_constante: { type: 'boolean', description: 'La dénomination est écrite exactement de la même façon partout dans le document (majuscules, ponctuation, Ltd./S.A.).' },
       },
       required: ['societe', 'forme_juridique', 'droit_applicable', 'immatriculation', 'denomination_constante'],
@@ -255,7 +255,8 @@ ${datesRule}
 - N'invente pas d'erreur : en cas de doute, ne corrige pas.
 - Renseigne ton résultat avec l'outil rapport_corrections : synthèse en 2 ou 3 phrases et note de 1 à 10.${isCommunique(docType) ? `
 - MÉTHODE (communiqués) : remplis d'abord la grille. « controle_societes » : une ligne pour CHAQUE société que le résumé décrit. « controle_sens » : chaque fait du communiqué, comparé au titre, au tableau et aux autres paragraphes ; lis chaque phrase pour ce qu'elle dit réellement (qui fournit quoi à qui, qui contrôle qui) et signale un contresens. Puis, dans « corrections », une correction pour CHAQUE case « manquante » ou « a_corriger », pour chaque dénomination non constante (corrige TOUTES ses occurrences) et pour chaque fait « incoherent ».
-- Une information ABSENTE (droit applicable, immatriculation, numéro) ne s'invente pas : elle reste dans la grille, qui la signale au relecteur. N'insère JAMAIS d'emplacement à compléter (« [المدينة] », « [...] », « [ville] ») ni de description qu'aucune version du communiqué ne donne : le résumé est fourni par les parties.` : ''}`;
+- Une information ABSENTE (droit applicable, immatriculation, numéro) ne s'invente pas : elle reste dans la grille, qui la signale au relecteur. N'insère JAMAIS d'emplacement à compléter (« [المدينة] », « [...] », « [ville] ») ni de description qu'aucune version du communiqué ne donne : le résumé est fourni par les parties.
+- L'IMMATRICULATION donnée par les parties se garde : ne retire et ne remplace jamais « immatriculée » (« مسجلة »), l'organisme cité (« Chambre de commerce », « غرفة التجارة ») ni le numéro, même s'il s'agit d'un numéro fiscal. Seule leur orthographe se corrige.` : ''}`;
 
   const full = String(text || '');
   const doc = full.substring(0, MAX_DOC_CHARS);
@@ -447,6 +448,32 @@ export function realignOriginal(text, original) {
   return text.slice(start, end);
 }
 
+// Documents arabes : le style des guillemets (« » ou "") est laissé à l'auteur. Le modèle
+// les convertit malgré la consigne : on rend à la suggestion les guillemets de l'original,
+// sauf si celui-ci mélange les deux styles (paire dépareillée, donc vraie faute).
+const GUILLEMETS = /[«»"“”]/g;
+export function garderGuillemets(c, docType) {
+  if (!/_ar$/.test(String(docType || ''))) return c;
+  const avant = String(c.original || '').match(GUILLEMETS) || [], apres = String(c.suggested || '').match(GUILLEMETS) || [];
+  if (!avant.length || avant.length !== apres.length) return c;
+  if (new Set(avant.map(g => (g === '«' || g === '»' ? 'fr' : g === '"' ? 'droit' : 'courbe'))).size > 1) return c;
+  let k = 0;
+  const suggested = c.suggested.replace(GUILLEMETS, () => avant[k++]);
+  return suggested === c.suggested ? c : { ...c, suggested };
+}
+
+// Communiqués : une correction ne fait jamais disparaître l'immatriculation donnée par les parties.
+const IMMATRICULATION = [/immatricul/i, /chambre d[eu] commerce/i, /مسجل/, /غرفة التجارة/];
+export const perdImmatriculation = c => IMMATRICULATION.some(re => re.test(c.original || '') && !re.test(c.suggested || ''));
+
+// « dont le siège social est sis … » est correct (F-20) : le modèle, qui suit la formule de
+// D-04, le remplace par « situé à … ». On rétablit « sis » ; le reste de la correction est gardé.
+export function garderSis(c, docType) {
+  if (docType !== 'cp_fr' || !/\bsis\b/.test(c.original || '') || /\bsis\b/.test(c.suggested || '')) return c;
+  const re = /\bsis à /.test(c.original) ? /\bsitué(?= )/g : /\bsitué(?: à)?(?= )/g;
+  return { ...c, suggested: String(c.suggested || '').replace(re, 'sis') };
+}
+
 function mergeDedup(regexCorr, claudeCorr) {
   const norm = s => String(s || '')
     .replace(/[\u00a0\s]+/g, ' ')
@@ -465,29 +492,6 @@ function mergeDedup(regexCorr, claudeCorr) {
   return out;
 }
 
-// Rapports d'instruction : règles fixes, appliquées sans modèle (et rappelées au modèle).
-export const REGLES_RAPPORT = [
-  { code: 'R-01', doctype: 'rapport', category: 'FORME', mode: 'regex', active: true, label: 'Numéro de loi ou de décret', text: "Numéros de lois et de décrets avec des tirets : « loi n° 104-12 », « décret n° 2-14-652 ».",
-    regex: [
-      { find: '\\b(loi n°) ?(\\d{1,3})\\.(\\d{2})\\b(?!\\.\\d)', replace: '$1 $2-$3', flags: 'g', label: 'loi n° 104.12 -> 104-12' },
-      { find: '\\b(décret n°) ?(\\d)\\.(\\d{2})\\.(\\d{2,3})\\b', replace: '$1 $2-$3-$4', flags: 'g', label: 'décret n° 2.14.652 -> 2-14-652' },
-      // Le chiffre qui suit fait partie de l'extrait (sinon la correction se poserait aussi là
-      // où l'espace existe déjà) ; les numéros à points sont traités par les deux règles ci-dessus.
-      { find: '\\b(loi|décret) n°(?!\\d{1,3}\\.\\d{2}(?!\\d)|\\d\\.\\d{2}\\.\\d)(\\d)', replace: '$1 n° $2', flags: 'g', label: 'espace après n°' },
-    ] },
-  { code: 'R-02', doctype: 'rapport', category: 'FORME', mode: 'regex', active: true, label: 'Tournure impersonnelle', text: "« il sera procédé » et non « sera procédé ».",
-    regex: [{ find: '(?<![Ii]l )\\bsera procédé(?![a-zà-ÿ])', replace: 'il sera procédé', flags: 'g', label: 'sera procédé -> il sera procédé' }] },
-];
-
-// Fiches de synthèse : règles des rapports, plus « prise de contrôle » et « août ». Les espaces des
-// guillemets sont corrigées dans le navigateur, sur tout le passage cité (src/fiche.js, FI-04).
-export const REGLES_FICHE = REGLES_RAPPORT.map(r => ({ ...r, doctype: 'fiche' })).concat([
-  { code: 'FI-05', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Prise de contrôle', text: "« prise de contrôle exclusif / conjoint », jamais « prise du contrôle ».",
-    regex: [{ find: '([Pp])rise du (contrôle (?:exclusif|conjoint))', replace: '$1rise de $2', flags: 'g', label: 'prise du contrôle -> prise de contrôle' }] },
-  { code: 'FI-06', doctype: 'fiche', category: 'FORME', mode: 'regex', active: true, label: 'Mois d\'août', text: "« août » avec son accent.",
-    regex: [{ find: '(?<![A-Za-zÀ-ÿ])([Aa])out(?![A-Za-zÀ-ÿ])', replace: '$1oût', flags: 'g', label: 'aout -> août' }] },
-]);
-
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -503,8 +507,7 @@ export default async function handler(req, res) {
   const { text, opts, dates, envoi } = body;
   const verifierEnLigne = isLetter(body.docType) && body.verifierEnLigne !== false;
   const docType = body.docType || 'cp_fr';
-  const consignes = docType === 'rapport' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_RAPPORT)
-    : docType === 'fiche' ? (Array.isArray(body.consignes) ? body.consignes : []).concat(REGLES_FICHE) : body.consignes;
+  const consignes = body.consignes;
   if (!text || typeof text !== 'string') {
     return res.status(400).json({ error: "Champ 'text' manquant ou invalide." });
   }
@@ -523,10 +526,9 @@ export default async function handler(req, res) {
     // Analyse principale et, pour les lettres, vérification en ligne des
     // dénominations, menées en parallèle.
     const [parsed, verif] = await Promise.all([
-      // Rapports : modèle de la relecture de langue au choix (Opus 5.5 par défaut depuis
-      // l'essai CVC/IFF du 13/11 : plus de fautes relevées que Sonnet, aucune correction
-      // fautive ; Haiku 5.5 n'avait relevé qu'une faute sur six sur Kenta).
-      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' || docType === 'fiche' ? 'claude-opus-5-5' : body.modele }),
+      // Rapports et fiches : toujours le modèle de la plateforme (essais du 13/11 : Opus
+      // relève plus de fautes que Sonnet, sans correction fautive ; Haiku une sur six).
+      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' || docType === 'fiche' ? MODEL : body.modele, effort: body.effort }),
       verifierEnLigne ? verifyEntities({ apiKey, text, docType, envoi }) : Promise.resolve(null),
     ]);
 
@@ -566,7 +568,8 @@ export default async function handler(req, res) {
       const parModele = applyRules(ctx.slice(0, i - a) + c.suggested + ctx.slice(i - a + c.original.length), docType, consignes);
       return parRegles !== ctx && n(parRegles) === n(parModele);
     };
-    const filtered = realigned.filter(c => c && !(PLACEHOLDER.test(c.suggested || '') && !PLACEHOLDER.test(c.original || '')) && !regleSeule(c) && !horsRapport(c, text, docType));
+    const filtered = realigned.filter(c => c && !(PLACEHOLDER.test(c.suggested || '') && !PLACEHOLDER.test(c.original || '')) && !regleSeule(c) && !horsRapport(c, text, docType) && !(isCommunique(docType) && perdImmatriculation(c)))
+      .map(c => garderSis(garderGuillemets(c, docType), docType));
     const claudeCorr = harmonizeWithRules(filtered, docType, consignes)
       .filter(c => !touchesExclusive(c)).map(aligne).filter(c => c.suggested.replace(/\s+/g, ' ').trim() !== c.original.replace(/\s+/g, ' ').trim());
     // Décisions : le bloc des signatures (après « تم التداول ») n'est jamais retouché.

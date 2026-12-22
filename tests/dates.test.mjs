@@ -1,7 +1,7 @@
 // Dates des communiqués (essai VW / Gotion du 13/11/2026).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runDatePass } from '../lib/dates.js';
+import { runDatePass, extractDates } from '../lib/dates.js';
 process.env.APP_PASSWORD = 'essai';
 
 const DATES = { publication: '2026-11-19', deadline: '2026-11-30' };
@@ -60,4 +60,11 @@ test('emplacement fait de lettres : « xx mm 2026 » (arabe), « jj/mm/aaaa » (
   // Un vrai texte après le repère n'est jamais pris pour un emplacement.
   const g = runDatePass({ text: 'Fait à Rabat, le mardi', docType: 'cp_fr', dates: { publication: '2026-11-19' } });
   assert.equal(g.corrections.length, 0);
+});
+
+test('année collée au mois (« دجنبر2026 ») : date lue, espace rétablie', () => {
+  const text = 'وينتهي هذا الأجل يوم 28 دجنبر 2026.\nحرر في الرباط بتاريخ 17 دجنبر2026.';
+  assert.equal(extractDates(text, 'ar').publication, '2026-12-17');
+  const { corrections } = runDatePass({ text, docType: 'cp_ar', dates: { publication: '2026-12-17', deadline: '2026-12-28' } });
+  assert.ok(corrections.some(c => c.suggested.includes('17 دجنبر 2026')), JSON.stringify(corrections));
 });

@@ -20,6 +20,14 @@
         -moz-osx-font-smoothing: grayscale;
       }
       input, select, textarea, button { font-family: inherit; }
+      /* Étoile de la rubrique mise en avant : scintillement lent, coupé si les animations sont réduites. */
+      @keyframes oce-scintille {
+        0%, 55%, 100% { transform: scale(1); filter: none; }
+        75% { transform: scale(1.35); filter: brightness(1.35) drop-shadow(0 0 5px rgba(255, 224, 130, .95)); }
+      }
+      .oce-etoile { animation: oce-scintille 2.6s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .oce-etoile { animation: none; } }
+      .oce-nouveautes::backdrop { background: rgba(15, 38, 80, .45); }
       ::-webkit-scrollbar { width: 8px; height: 8px; }
       ::-webkit-scrollbar-thumb { background: #D6D0C3; border-radius: 4px; }
       ::-webkit-scrollbar-track { background: transparent; }

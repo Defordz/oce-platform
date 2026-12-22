@@ -10,11 +10,13 @@
 import { requireAppPassword } from '../lib/auth.js';
 import { callStructured } from '../lib/anthropic.js';
 import { applyRules, runRegexPass } from './analyze.js';
+import { controler } from '../lib/consignesControle.js';
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
-const DOCTYPES = ['cp_fr', 'cp_ar', 'decision_ar', 'lettre_ar', 'lettre_fr', 'lettres', 'bilingue', 'tous'];
+const DOCTYPES = ['cp_fr', 'cp_ar', 'decision_ar', 'lettre_ar', 'lettre_fr', 'lettres', 'rapport', 'fiche', 'rapports_fiches', 'bilingue', 'tous'];
 const CATEGORIES = ['FORME', 'FOND', 'TERMINOLOGIE', 'BILINGUE'];
 const MAX_ROUNDS = 3;
+export const config = { maxDuration: 300 };
 
 const TOOL = {
   name: 'reponse_assistant',
@@ -80,6 +82,7 @@ TYPES DE DOCUMENT (doctype) :
 - cp_fr : communiqué de presse en français ; cp_ar : communiqué en arabe (بلاغ) ; bilingue : correspondance FR/AR des communiqués
 - decision_ar : décision du Conseil en arabe (قرار)
 - lettre_ar : lettre en arabe ; lettre_fr : lettre en français ; lettres : règle commune aux lettres des deux langues
+- rapport : rapport d'instruction ; fiche : fiche de synthèse ; rapports_fiches : règle commune aux deux
 - tous : tous les documents
 CATÉGORIES : FORME (orthographe, typographie, formules, présentation), FOND (qualification, références juridiques, structure, cohérence), TERMINOLOGIE (termes consacrés), BILINGUE (cohérence entre versions).
 
@@ -102,14 +105,14 @@ MÉTHODE :
 4. En mode « regex », fournis au moins trois « tests » : la faute signalée, une variante (préfixe, autre position), et un texte voisin correct qui ne doit PAS changer. Ils seront exécutés ; ils doivent passer.
 5. « message » explique en une à quatre phrases simples ce que fera la consigne et dans quels documents, sans aucun terme technique (ne parle ni de regex ni de mode).
 
-CONSIGNES EXISTANTES (code, type, mode, titre) :
+CONSIGNES EXISTANTES (code, type, mode, titre, règle) :
 ${existing}`;
 }
 
 const PREFIX = {
   cp_fr: { FORME: 'F', FOND: 'D', TERMINOLOGIE: 'T', BILINGUE: 'B' }, cp_ar: 'A',
   decision_ar: { FORME: 'DEC-F', FOND: 'DEC-S', TERMINOLOGIE: 'DEC-T', BILINGUE: 'DEC-T' },
-  lettre_ar: 'LA', lettre_fr: 'LF', lettres: 'LG', tous: 'G', bilingue: { TERMINOLOGIE: 'T', BILINGUE: 'B', FORME: 'B', FOND: 'B' },
+  lettre_ar: 'LA', lettre_fr: 'LF', lettres: 'LG', rapport: 'R', rapports_fiches: 'R', fiche: 'FI', tous: 'G', bilingue: { TERMINOLOGIE: 'T', BILINGUE: 'B', FORME: 'B', FOND: 'B' },
 };
 export function nextCode(doctype, category, consignes) {
   const p = PREFIX[doctype] || 'X';
@@ -161,7 +164,7 @@ export default async function handler(req, res) {
   const messages = (Array.isArray(body.messages) ? body.messages : []).filter(m => m && typeof m.content === 'string' && m.content.trim()).slice(-12);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ error: 'Message manquant.' });
 
-  const existing = consignes.filter(c => c && c.code).map(c => `${c.code} | ${c.doctype} | ${c.mode} | ${c.label}${c.active === false ? ' (inactive)' : ''}`).join('\n') || '(aucune)';
+  const existing = consignes.filter(c => c && c.code).map(c => `${c.code} | ${c.doctype} | ${c.mode} | ${c.label}${c.active === false ? ' (inactive)' : ''}${c.text ? ` | ${String(c.text).replace(/\s+/g, ' ').slice(0, 300)}` : ''}`).join('\n') || '(aucune)';
   const system = systemPrompt(existing);
   const transcript = messages.map(m => `${m.role === 'user' ? 'UTILISATEUR' : 'ASSISTANT'} : ${m.content.trim()}`).join('\n\n');
   let user = `CONVERSATION :\n${transcript}\n\nRéponds au dernier message de l'utilisateur.`;
@@ -169,7 +172,7 @@ export default async function handler(req, res) {
   try {
     let out = null, check = { errors: [], results: [] };
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      out = await callStructured({ apiKey, system, user, tool: TOOL, maxTokens: 4000 });
+      out = await callStructured({ apiKey, system, user, tool: TOOL, maxTokens: 12000 });
       if (out.statut !== 'proposition' || !out.consigne) break;
       const c = out.consigne;
       if (!DOCTYPES.includes(c.doctype) || !CATEGORIES.includes(c.category)) { out.statut = 'question'; out.message = 'À quel type de document cette consigne doit-elle s\'appliquer ?'; delete out.consigne; break; }
@@ -197,7 +200,7 @@ export default async function handler(req, res) {
       label: String(c.label || '').slice(0, 90), text: String(c.text || ''), examples: String(c.examples || ''),
       notes: `[${today.split('-').reverse().join('/')}] Créée avec l'assistant.`,
     };
-    return res.status(200).json({ statut: 'proposition', message: (out.message || '') + note, doublon: out.doublon || '', consigne: fiche, essais: check.results });
+    return res.status(200).json({ statut: 'proposition', message: (out.message || '') + note, doublon: out.doublon || '', consigne: fiche, essais: check.results, alertes: controler(consignes, fiche).map(a => a.message) });
   } catch (e) {
     return res.status(e.status || 500).json({ error: e.message });
   }

@@ -111,7 +111,9 @@ test('police différente du reste de la fiche signalée', () => {
 });
 
 // --- Serveur : relecture de la langue et de la cohérence pour une fiche ---
-import { REGLES_FICHE, buildPrompt } from '../api/analyze.js';
+import SEED_F from '../lib/consignesSeed.js';
+import { appliesTo, buildPrompt } from '../api/analyze.js';
+const REGLES_FICHE = SEED_F.filter(c => appliesTo(c, 'fiche') && c.doctype !== 'tous');
 const appliquer = t => REGLES_FICHE.reduce((x, c) => c.regex.reduce((y, p) => y.replace(new RegExp(p.find, p.flags), p.replace), x), t);
 
 test('fiches : règles fixes du serveur (prise de contrôle, août, numéros de loi), guillemets laissés au navigateur', () => {
@@ -121,7 +123,7 @@ test('fiches : règles fixes du serveur (prise de contrôle, août, numéros de 
   assert.equal(appliquer('la loi n°104-12'), 'la loi n° 104-12');
 });
 
-test('fiches : prompt de langue propre, modèle Opus 5.5, règles fixes appliquées', async () => {
+test('fiches : prompt de langue propre, modèle Opus 5.6, règles fixes appliquées', async () => {
   const p = buildPrompt({ text: 'x', docType: 'fiche', opts: { forme: true }, consignes: REGLES_FICHE });
   assert.ok(p.system.includes('FICHE DE SYNTHÈSE'));
   assert.ok(p.system.includes('« prise de contrôle » (jamais « prise du contrôle »)'));
@@ -133,9 +135,9 @@ test('fiches : prompt de langue propre, modèle Opus 5.5, règles fixes appliqu�
     corrections: [{ original: 'C’est est une société', suggested: 'C’est une société', reason: 'mot doublé', type: 'forme', code: '' }], synthese: 's', score: 7 } }] }) }; };
   const { default: handler } = await import('../api/analyze.js');
   const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
-  await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType: 'fiche', opts: { forme: true }, consignes: [], text: 'C’est est une société.\nLa prise du contrôle exclusif de « Beta SA».' } }, res);
+  await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType: 'fiche', opts: { forme: true }, consignes: SEED_F, text: 'C’est est une société.\nLa prise du contrôle exclusif de « Beta SA».' } }, res);
   globalThis.fetch = saved;
-  assert.equal(sent.model, 'claude-opus-5-5');
+  assert.equal(sent.model, 'claude-opus-5-6');
   assert.ok(!('controle_societes' in sent.tools[0].input_schema.properties));
   const c = res.body.corrections.map(x => x.suggested);
   assert.ok(c.some(s => s.includes('C’est une société')));
