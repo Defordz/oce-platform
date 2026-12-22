@@ -161,7 +161,7 @@ function Sidebar({page, setPage}) {
       <nav aria-label="Navigation principale" style={{display:"flex",flexDirection:"column",gap:2,padding:"4px 12px 20px"}}>
         {rubrique("Rapporteur")}
         {item("correction","Communiqués")}
-        {item("bilingue","Communiqué FR + AR")}
+        {item("bilingue","Envoi groupé")}
         {item("decisions","Décisions")}
         {item("lettres","Lettres")}
         {item("rapports","Rapports d'instruction")}
@@ -279,6 +279,17 @@ function diffIslands(a, b) {
     }
     merged.push({ start: isl.start, del: isl.del, ins: isl.ins });
   }
+  // Numéro à points ou à tirets (loi 104.12, décret 2.14.652) : il est barré et réécrit en
+  // entier. Marqué par morceaux (« 1 », « 2.104 » barré, « 04.12 » ajouté), il restait
+  // illisible dans un paragraphe arabe et semblait toujours à l'envers.
+  for (const m of a.matchAll(/\d+(?:[.\-]\d+)+/g)) {
+    const d = m.index, f = d + m[0].length;
+    const dedans = merged.filter(x => x.start < f && x.start + x.del.length > d || (!x.del && x.start > d && x.start < f));
+    if (dedans.length !== 1) continue;
+    const x = dedans[0], fin = x.start + x.del.length;
+    const g = a.slice(Math.min(d, x.start), x.start), dr = a.slice(fin, Math.max(f, fin));
+    x.start -= g.length; x.del = g + x.del + dr; x.ins = g + x.ins + dr;
+  }
   // Si la phrase est trop remaniee (diff tres fragmente), revenir a un simple
   // remplacement global : une seule marque "ancien -> nouveau", lisible.
   if (merged.length > 8) return [{ start: 0, del: a, ins: b }];
@@ -345,7 +356,7 @@ const NOMS_MODELES = { "claude-opus-5-6": "Opus 5.6", "claude-haiku-5-5": "Haiku
 const dollars = v => (v == null ? "?" : v.toLocaleString("fr-FR", { minimumFractionDigits: v < 0.1 ? 3 : 2, maximumFractionDigits: v < 0.1 ? 3 : 2 }) + " $");
 const CAT_OBS = {contradiction:"Contradiction",chiffres:"Chiffres",renvoi:"Renvoi",omission:"Omission",dates:"Dates",denominations:"Dénominations",qualification:"Qualification",conclusion:"Conclusion",renvois:"Renvois",autre:"Observation"};
 
-// embedded : page intégrée au double envoi FR + AR (BilinguePage). Le fichier, le type,
+// embedded : page intégrée à l'envoi groupé (EnvoiGroupePage). Le fichier, le type,
 // les dates et le lancement viennent de la page parente ; l'appel à /api/analyze,
 // les consignes, les passes et l'export Word restent exactement ceux de la page seule.
 function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
@@ -644,14 +655,14 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
     setPhase("results");
   };
 
-  // Double envoi FR + AR : fichier déposé et lancement commandés par la page parente,
+  // Envoi groupé : fichier déposé et lancement commandés par la page parente,
   // état renvoyé à celle-ci (texte extrait pour la comparaison, nombre de corrections).
   const embFile = embedded && embedded.file;
   useEffect(() => { if (embFile) handleFile(embFile); }, [embFile]);
   const embRun = embedded ? embedded.runId : 0;
   useEffect(() => { if (embRun) analyze(); }, [embRun]);
   const embStatus = embedded && embedded.onStatus;
-  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length, error }); }, [fileName, fileContent, phase, corrections.length, error]);
+  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error }); }, [fileName, fileContent, phase, corrections.length, observations.length, error]);
 
   const setStatus = (i, s) => setStatuses(p => ({...p, [i]: s}));
   const acceptAll = () => { const m = {}; corrections.forEach((_, i) => m[i] = "accepted"); setStatuses(m); };
@@ -961,7 +972,7 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       )}
 
       <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche (masquée dans le double envoi : la page parente porte le fichier, les dates et le bouton) */}
+        {/* Gauche (masquée dans l'envoi groupé : la page parente porte le fichier, les dates et le bouton) */}
         <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:16}}>
           <Card>
             <SLabel>{relu ? "1 · Document" : "Document à corriger"}</SLabel>
@@ -1858,117 +1869,139 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
 
 // ── UTILISATEURS ──
 // ── ROOT ──
-// Double envoi FR + AR d'un même communiqué. Un seul bouton lance, en parallèle,
-// trois traitements identiques à ceux des pages séparées : la correction FR et la
-// correction AR (page Communiqués, chacune son propre appel à /api/analyze, avec
-// ses consignes, ses passes et son export Word) et la comparaison FR/AR (même appel
-// à /api/compare que la page Comparaison). Aucun appel n'est fusionné ni réduit.
-function BilinguePage({consignes, history, setHistory}) {
-  const [fileFr, setFileFr] = useState(null);
-  const [fileAr, setFileAr] = useState(null);
+// Envoi groupé d'un dossier : communiqué FR, communiqué AR et fiche de synthèse, chacun
+// facultatif (case à cocher). Un seul bouton lance, en parallèle, des traitements identiques
+// à ceux des pages séparées : une page Communiqués par version, la page Fiches de synthèse
+// et, quand les deux communiqués sont envoyés, la page Comparaison. Chaque document garde ses
+// propres appels au serveur : aucun n'est fusionné ni réduit.
+function EnvoiGroupePage({consignes, history, setHistory}) {
+  const [files, setFiles] = useState({});                              // fr, ar, fiche
+  const [coches, setCoches] = useState({ fr: false, ar: false, fiche: false, cmp: true });
+  const [runs, setRuns] = useState({ fr: 0, ar: 0, fiche: 0, cmp: 0 }); // un compteur par traitement : seuls les documents cochés partent
   const [stFr, setStFr] = useState({});
   const [stAr, setStAr] = useState({});
+  const [stFiche, setStFiche] = useState({});
   const [stCmp, setStCmp] = useState({});
-  const [runId, setRunId] = useState(0);
-  const [tab, setTab] = useState("fr");
+  const [tab, setTab] = useState(null);
   const [dateOn, setDateOn] = useState(true);
   const [pubDate, setPubDate] = useState(() => nextThursday());
   const [deadline, setDeadline] = useState(() => computeDeadline(nextThursday()));
   const [deadlineManual, setDeadlineManual] = useState(false);
-  const frRef = useRef(null), arRef = useRef(null);
+  const refs = { fr: useRef(null), ar: useRef(null), fiche: useRef(null) };
+  const st = { fr: stFr, ar: stAr, fiche: stFiche, cmp: stCmp };
   const dates = dateOn && pubDate ? { publication: pubDate, deadline } : null;
-  const enCours = [stFr, stAr, stCmp].some(s => s.phase === "loading");
-  const prets = !!(stFr.text && stAr.text);
+  const enCours = Object.values(st).some(x => x.phase === "loading");
+  const envoye = { fr: coches.fr && !!stFr.text, ar: coches.ar && !!stAr.text, fiche: coches.fiche && !!stFiche.text };
+  const deuxVersions = envoye.fr && envoye.ar;
+  envoye.cmp = deuxVersions && coches.cmp;
+  const nDocs = ["fr","ar","fiche"].filter(k => envoye[k]).length;
+  const pret = nDocs > 0 && !enCours;
 
-  const lancer = () => { if (prets && !enCours) setRunId(r => r + 1); };
+  // Déposer un fichier coche le document ; cocher sans fichier ouvre le choix du fichier.
+  const deposer = (k, f) => { if (!f || enCours) return; setFiles(p => ({ ...p, [k]: f })); setCoches(p => ({ ...p, [k]: true })); };
+  const cocher = k => { if (enCours) return; if (!files[k]) { refs[k].current.click(); return; } setCoches(p => ({ ...p, [k]: !p[k] })); };
+  const lancer = () => {
+    if (!pret) return;
+    setRuns(r => Object.fromEntries(Object.keys(r).map(k => [k, r[k] + (envoye[k] ? 1 : 0)])));
+    if (!tab || !envoye[tab]) setTab(["fr","ar","fiche"].find(k => envoye[k]));
+  };
 
-  const zone = (file, st, setFile, ref, label, sub) => (
-    <div role="button" tabIndex={0}
-      onClick={() => ref.current.click()}
-      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ref.current.click(); } }}
-      onDragOver={e => e.preventDefault()}
-      onDrop={e => { e.preventDefault(); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); }}
-      style={{border:`1.5px dashed ${st.fileName?C.navy2:C.border2}`,background:st.fileName?C.blueLight:C.cream,borderRadius:8,padding:"18px 14px",textAlign:"center",cursor:"pointer",transition:"all .2s"}}>
-      <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:6}}><Icon n="doc" size={26} stroke={1.5}/></div>
-      <div style={{fontSize:13.5,fontWeight:500,color:C.text,wordBreak:"break-word"}}>{st.fileName || label}</div>
-      <div style={{fontSize:12,color:C.text3,marginTop:3}}>{sub}</div>
-      <input ref={ref} type="file" accept=".docx,.doc,.txt" style={{display:"none"}} onChange={e => { if (e.target.files[0]) setFile(e.target.files[0]); e.target.value = ""; }} />
-    </div>
+  const zone = (k, titre, label, sub) => (
+    <Card>
+      <label style={{display:"flex",alignItems:"center",gap:9,marginBottom:10,fontSize:14,fontWeight:600,color:C.navy,cursor:enCours?"default":"pointer"}}>
+        <input type="checkbox" checked={coches[k]} disabled={enCours} onChange={() => cocher(k)} style={{width:17,height:17,accentColor:C.navy}}/>{titre}
+      </label>
+      <div role="button" tabIndex={0} aria-label={label}
+        onClick={() => !enCours && refs[k].current.click()}
+        onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && !enCours) { e.preventDefault(); refs[k].current.click(); } }}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); deposer(k, e.dataTransfer.files[0]); }}
+        style={{border:`1.5px dashed ${coches[k]?C.navy2:C.border2}`,background:coches[k]?C.blueLight:C.cream,opacity:files[k] && !coches[k] ? .6 : 1,borderRadius:8,padding:"18px 14px",textAlign:"center",cursor:enCours?"default":"pointer",transition:"all .2s"}}>
+        <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:6}}><Icon n="doc" size={26} stroke={1.5}/></div>
+        <div style={{fontSize:13.5,fontWeight:500,color:C.text,wordBreak:"break-word"}}>{st[k].fileName || label}</div>
+        <div style={{fontSize:12,color:C.text3,marginTop:3}}>{files[k] && !coches[k] ? "Non coché : ne sera pas envoyé" : sub}</div>
+      </div>
+      <input ref={refs[k]} type="file" accept=".docx,.doc,.txt" style={{display:"none"}} onChange={e => { deposer(k, e.target.files[0]); e.target.value = ""; }} />
+      {st[k].error && <div role="alert" style={{fontSize:12,color:C.red,marginTop:8}}>{st[k].error}</div>}
+    </Card>
   );
 
-  const etat = (st, unite) => st.phase === "loading" ? <Spinner/> : st.phase === "results" ? <span style={{fontSize:12,fontWeight:600}}>{st.n} {unite}</span> : null;
-  const onglets = [["fr","Version française",etat(stFr,"corr.")],["ar","Version arabe",etat(stAr,"corr.")],["cmp","Écarts FR / AR",etat(stCmp,"écart(s)")]];
+  const etat = (x, unite) => x.phase === "loading" ? <Spinner/> : x.phase === "results" ? <span style={{fontSize:12,fontWeight:600}}>{x.n} {unite}</span> : null;
+  const onglets = [["fr","Communiqué FR","corr."],["ar","Communiqué AR","corr."],["cmp","Écarts FR / AR","écart(s)"],["fiche","Fiche de synthèse","remarque(s)"]].filter(([k]) => runs[k] > 0);
 
   return (
     <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
       <PageHeader
-        title="Corriger un communiqué FR + AR"
-        sub="Les deux versions en un seul envoi · Correction de chacune et comparaison des deux"
+        title="Envoi groupé"
+        sub="Communiqué FR, communiqué AR et fiche de synthèse en un seul envoi · Cochez les documents prêts"
         right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
       />
       <div style={{flex:1,overflowY:"auto",padding:"20px 36px 36px"}}>
-        <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr) minmax(280px,340px)",gap:16,alignItems:"stretch"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr)) minmax(300px,1.3fr)",gap:16,alignItems:"stretch"}}>
+          {zone("fr", "Communiqué FR", "Déposer le communiqué FR", "Word (.docx) en français")}
+          {zone("ar", "Communiqué AR", "Déposer le communiqué AR", "Word (.docx) en arabe")}
+          {zone("fiche", "Fiche de synthèse", "Déposer la fiche de synthèse", "Word (.docx) en français")}
           <Card>
-            <SLabel>Version française</SLabel>
-            {zone(fileFr, stFr, setFileFr, frRef, "Déposer le communiqué FR", "Word (.docx) en français")}
-          </Card>
-          <Card>
-            <SLabel>Version arabe</SLabel>
-            {zone(fileAr, stAr, setFileAr, arRef, "Déposer le communiqué AR", "البلاغ بالعربية (.docx)")}
-          </Card>
-          <Card>
-            <SLabel>Dates du communiqué</SLabel>
+            <SLabel>Envoi</SLabel>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:deuxVersions?C.text:C.text3,cursor:deuxVersions?"pointer":"default",marginBottom:8}}>
+              <input type="checkbox" checked={deuxVersions && coches.cmp} disabled={!deuxVersions || enCours} onChange={e => setCoches(p => ({ ...p, cmp: e.target.checked }))}/> Comparer les versions FR et AR
+            </label>
             <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.text,cursor:"pointer",marginBottom:8}}>
-              <input type="checkbox" checked={dateOn} onChange={e => setDateOn(e.target.checked)}/> Insérer ou rectifier les dates (FR et AR)
+              <input type="checkbox" checked={dateOn} onChange={e => setDateOn(e.target.checked)}/> Insérer ou rectifier les dates des communiqués
             </label>
             {dateOn && (
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8}}>
                 <div>
                   <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Publication</div>
-                  <input type="date" value={pubDate} onChange={e => { setPubDate(e.target.value); if (!deadlineManual) setDeadline(computeDeadline(e.target.value)); }} style={{width:"100%",padding:"6px 8px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:13,color:C.text,boxSizing:"border-box"}}/>
+                  <input type="date" aria-label="Date de publication" value={pubDate} onChange={e => { setPubDate(e.target.value); if (!deadlineManual) setDeadline(computeDeadline(e.target.value)); }} style={{width:"100%",padding:"6px 4px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:12.5,color:C.text,boxSizing:"border-box"}}/>
                   <div style={{fontSize:11,marginTop:3,color:pubDate && !isThursday(pubDate)?C.amber:C.text3}}>{formatLongFR(pubDate)}{pubDate && !isThursday(pubDate) ? " · pas un jeudi" : ""}</div>
                 </div>
                 <div>
                   <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Date limite</div>
-                  <input type="date" value={deadline} onChange={e => { setDeadline(e.target.value); setDeadlineManual(true); }} style={{width:"100%",padding:"6px 8px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:13,color:C.text,boxSizing:"border-box"}}/>
+                  <input type="date" aria-label="Date limite" value={deadline} onChange={e => { setDeadline(e.target.value); setDeadlineManual(true); }} style={{width:"100%",padding:"6px 4px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:12.5,color:C.text,boxSizing:"border-box"}}/>
                   <div style={{fontSize:11,marginTop:3,color:C.text3}}>{formatLongFR(deadline)}{deadlineManual ? <> · <span onClick={() => { setDeadline(computeDeadline(pubDate)); setDeadlineManual(false); }} style={{color:C.navy2,textDecoration:"underline",cursor:"pointer"}}>recalculer</span></> : " · J+10"}</div>
                 </div>
               </div>
             )}
-            <button onClick={lancer} disabled={!prets || enCours} style={{width:"100%",marginTop:12,minHeight:46,padding:"10px",border:"none",borderRadius:6,background:(!prets || enCours)?"#8B93A3":C.navy,color:"#fff",fontSize:14.5,fontWeight:500,cursor:(!prets || enCours)?"default":"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-              {enCours ? <><Spinner/><span>Correction et comparaison en cours…</span></> : <span>Corriger les deux et comparer</span>}
+            <button onClick={lancer} disabled={!pret} style={{width:"100%",marginTop:12,minHeight:46,padding:"10px",border:"none",borderRadius:6,background:pret?C.navy:"#8B93A3",color:"#fff",fontSize:14.5,fontWeight:500,cursor:pret?"pointer":"default",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+              {enCours ? <><Spinner/><span>Analyse en cours…</span></> : <span>{nDocs > 1 ? `Envoyer les ${nDocs} documents` : "Envoyer le document"}</span>}
             </button>
-            {!prets && <div style={{fontSize:11.5,color:C.text3,marginTop:6,textAlign:"center"}}>Chargez les deux versions pour lancer.</div>}
+            {nDocs === 0 && <div style={{fontSize:11.5,color:C.text3,marginTop:6,textAlign:"center"}}>Déposez au moins un document.</div>}
           </Card>
         </div>
 
-        <div role="tablist" style={{display:"flex",gap:6,marginTop:22,borderBottom:`1px solid ${C.border}`}}>
-          {onglets.map(([id,label,badge]) => (
+        {onglets.length > 0 && <div role="tablist" style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:22,borderBottom:`1px solid ${C.border}`}}>
+          {onglets.map(([id,label,unite]) => (
             <button key={id} role="tab" aria-selected={tab===id} onClick={() => setTab(id)}
               style={{display:"flex",alignItems:"center",gap:8,padding:"9px 16px",border:"none",borderBottom:`2.5px solid ${tab===id?C.gold:"transparent"}`,background:"transparent",color:tab===id?C.navy:C.text2,fontSize:14,fontWeight:tab===id?600:500,cursor:"pointer",marginBottom:-1}}>
-              {label}{badge}
+              {label}{etat(st[id], unite)}
             </button>
           ))}
-        </div>
+        </div>}
 
+        {/* Toujours montées (elles lisent le fichier déposé), affichées une fois lancées. */}
         <div style={{display:tab==="fr"?"block":"none"}}>
           <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: fileFr, docType: "cp_fr", runId, dates, onStatus: setStFr }}/>
+            embedded={{ file: files.fr, docType: "cp_fr", runId: runs.fr, dates, onStatus: setStFr }}/>
         </div>
         <div style={{display:tab==="ar"?"block":"none"}}>
           <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: fileAr, docType: "cp_ar", runId, dates, onStatus: setStAr }}/>
+            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr }}/>
+        </div>
+        <div style={{display:tab==="fiche"?"block":"none"}}>
+          <CorrectionPage variant="fiche" consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche }}/>
         </div>
         <div style={{display:tab==="cmp"?"block":"none"}}>
           <ComparaisonPage consignes={consignes}
-            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId, onStatus: setStCmp }}/>
+            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId: runs.cmp, onStatus: setStCmp }}/>
         </div>
       </div>
     </div>
   );
 }
 
-// embedded : comparaison intégrée au double envoi FR + AR. Les textes viennent des deux
+// embedded : comparaison intégrée à l'envoi groupé. Les textes viennent des deux
 // pages de correction (même extraction), l'appel à /api/compare est inchangé.
 function ComparaisonPage({consignes, embedded}) {
   const [frName, setFrName] = useState("");
@@ -2103,7 +2136,7 @@ ${body}</body></html>`;
       {error && <div style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"10px 14px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
 
       <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche : les deux fichiers (masquée dans le double envoi) */}
+        {/* Gauche : les deux fichiers (masquée dans l'envoi groupé) */}
         <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:12}}>
           <Card>
             <SLabel>Version française</SLabel>
@@ -2289,7 +2322,7 @@ export default function App() {
           {page==="lettres"       && <CorrectionPage variant="lettre" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="rapports"      && <CorrectionPage variant="rapport" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="fiches"        && <CorrectionPage key="fiche" variant="fiche" consignes={consignes} history={history} setHistory={setHistory}/>}
-          {page==="bilingue"      && <BilinguePage consignes={consignes} history={history} setHistory={setHistory}/>}
+          {page==="bilingue"      && <EnvoiGroupePage consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}
