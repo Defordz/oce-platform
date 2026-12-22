@@ -161,6 +161,7 @@ function Sidebar({page, setPage}) {
       <nav aria-label="Navigation principale" style={{display:"flex",flexDirection:"column",gap:2,padding:"4px 12px 20px"}}>
         {rubrique("Rapporteur")}
         {item("correction","Communiqués")}
+        {item("bilingue","Communiqué FR + AR")}
         {item("decisions","Décisions")}
         {item("lettres","Lettres")}
         {item("rapports","Rapports d'instruction")}
@@ -344,12 +345,15 @@ const NOMS_MODELES = { "claude-opus-5-6": "Opus 5.6", "claude-haiku-5-5": "Haiku
 const dollars = v => (v == null ? "?" : v.toLocaleString("fr-FR", { minimumFractionDigits: v < 0.1 ? 3 : 2, maximumFractionDigits: v < 0.1 ? 3 : 2 }) + " $");
 const CAT_OBS = {contradiction:"Contradiction",chiffres:"Chiffres",renvoi:"Renvoi",omission:"Omission",dates:"Dates",denominations:"Dénominations",qualification:"Qualification",conclusion:"Conclusion",renvois:"Renvois",autre:"Observation"};
 
-function CorrectionPage({consignes, history, setHistory, variant}) {
+// embedded : page intégrée au double envoi FR + AR (BilinguePage). Le fichier, le type,
+// les dates et le lancement viennent de la page parente ; l'appel à /api/analyze,
+// les consignes, les passes et l'export Word restent exactement ceux de la page seule.
+function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   const cfg = CORRECTION_VARIANTS[variant] || CORRECTION_VARIANTS.communique;
   // Rapports et fiches de synthèse : relecture de la langue (suivi des modifications)
   // et de la cohérence (commentaires Word). Seuls les rapports sont pseudonymisés.
   const relu = !!(cfg.rapport || cfg.fiche);
-  const [docType, setDocType] = useState(cfg.defaultType);
+  const [docType, setDocType] = useState((embedded && embedded.docType) || cfg.defaultType);
   const [fileName, setFileName] = useState("");
   const [fileContent, setFileContent] = useState("");
   const [fileBytes, setFileBytes] = useState(null);
@@ -611,7 +615,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ text, docType, opts, consignes, modele, dates: (hasDates && dateOn && pubDate) ? { publication: pubDate, deadline } : null,
+        body: JSON.stringify({ text, docType, opts, consignes, modele, dates: embedded ? (embedded.dates || null) : (hasDates && dateOn && pubDate) ? { publication: pubDate, deadline } : null,
           ...(cfg.letters ? { envoi, verifierEnLigne, destinataire } : {}) }),
       });
 
@@ -639,6 +643,15 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
     }
     setPhase("results");
   };
+
+  // Double envoi FR + AR : fichier déposé et lancement commandés par la page parente,
+  // état renvoyé à celle-ci (texte extrait pour la comparaison, nombre de corrections).
+  const embFile = embedded && embedded.file;
+  useEffect(() => { if (embFile) handleFile(embFile); }, [embFile]);
+  const embRun = embedded ? embedded.runId : 0;
+  useEffect(() => { if (embRun) analyze(); }, [embRun]);
+  const embStatus = embedded && embedded.onStatus;
+  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length, error }); }, [fileName, fileContent, phase, corrections.length, error]);
 
   const setStatus = (i, s) => setStatuses(p => ({...p, [i]: s}));
   const acceptAll = () => { const m = {}; corrections.forEach((_, i) => m[i] = "accepted"); setStatuses(m); };
@@ -926,14 +939,14 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   };
 
   return (
-    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
-      <PageHeader
+    <div style={embedded ? {display:"flex",flexDirection:"column"} : {display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      {!embedded && <PageHeader
         title={cfg.title}
         sub={cfg.sub}
         right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
-      />
+      />}
 
-      {error && <div role="alert" style={{margin:"16px 36px 0",padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
+      {error && <div role="alert" style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
       {cfg.letters && !consignes.some(c => c && c.active !== false && ["lettre_ar","lettre_fr","lettres"].includes(c.doctype)) && (
         <div style={{margin:"16px 36px 0",padding:"11px 16px",background:C.amberLight,border:`1px solid ${C.amberLine}`,borderRadius:8,fontSize: 13.5,color:C.text}}>
           Aucune consigne de lettre n'est chargée : seuls le modèle et les contrôles de dates s'appliqueront. Importez le fichier de consignes des lettres (Fiches de consignes · Importer JSON · Enregistrer sur le serveur), puis rechargez la page.
@@ -947,9 +960,9 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
         </div>
       )}
 
-      <div ref={zoneRef} style={{flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche */}
-        <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
+        {/* Gauche (masquée dans le double envoi : la page parente porte le fichier, les dates et le bouton) */}
+        <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:16}}>
           <Card>
             <SLabel>{relu ? "1 · Document" : "Document à corriger"}</SLabel>
             <div
@@ -1845,7 +1858,119 @@ function ConsignesPage({consignes, setConsignes, onSaveServer, onReloadServer}) 
 
 // ── UTILISATEURS ──
 // ── ROOT ──
-function ComparaisonPage({consignes}) {
+// Double envoi FR + AR d'un même communiqué. Un seul bouton lance, en parallèle,
+// trois traitements identiques à ceux des pages séparées : la correction FR et la
+// correction AR (page Communiqués, chacune son propre appel à /api/analyze, avec
+// ses consignes, ses passes et son export Word) et la comparaison FR/AR (même appel
+// à /api/compare que la page Comparaison). Aucun appel n'est fusionné ni réduit.
+function BilinguePage({consignes, history, setHistory}) {
+  const [fileFr, setFileFr] = useState(null);
+  const [fileAr, setFileAr] = useState(null);
+  const [stFr, setStFr] = useState({});
+  const [stAr, setStAr] = useState({});
+  const [stCmp, setStCmp] = useState({});
+  const [runId, setRunId] = useState(0);
+  const [tab, setTab] = useState("fr");
+  const [dateOn, setDateOn] = useState(true);
+  const [pubDate, setPubDate] = useState(() => nextThursday());
+  const [deadline, setDeadline] = useState(() => computeDeadline(nextThursday()));
+  const [deadlineManual, setDeadlineManual] = useState(false);
+  const frRef = useRef(null), arRef = useRef(null);
+  const dates = dateOn && pubDate ? { publication: pubDate, deadline } : null;
+  const enCours = [stFr, stAr, stCmp].some(s => s.phase === "loading");
+  const prets = !!(stFr.text && stAr.text);
+
+  const lancer = () => { if (prets && !enCours) setRunId(r => r + 1); };
+
+  const zone = (file, st, setFile, ref, label, sub) => (
+    <div role="button" tabIndex={0}
+      onClick={() => ref.current.click()}
+      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ref.current.click(); } }}
+      onDragOver={e => e.preventDefault()}
+      onDrop={e => { e.preventDefault(); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); }}
+      style={{border:`1.5px dashed ${st.fileName?C.navy2:C.border2}`,background:st.fileName?C.blueLight:C.cream,borderRadius:8,padding:"18px 14px",textAlign:"center",cursor:"pointer",transition:"all .2s"}}>
+      <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:6}}><Icon n="doc" size={26} stroke={1.5}/></div>
+      <div style={{fontSize:13.5,fontWeight:500,color:C.text,wordBreak:"break-word"}}>{st.fileName || label}</div>
+      <div style={{fontSize:12,color:C.text3,marginTop:3}}>{sub}</div>
+      <input ref={ref} type="file" accept=".docx,.doc,.txt" style={{display:"none"}} onChange={e => { if (e.target.files[0]) setFile(e.target.files[0]); e.target.value = ""; }} />
+    </div>
+  );
+
+  const etat = (st, unite) => st.phase === "loading" ? <Spinner/> : st.phase === "results" ? <span style={{fontSize:12,fontWeight:600}}>{st.n} {unite}</span> : null;
+  const onglets = [["fr","Version française",etat(stFr,"corr.")],["ar","Version arabe",etat(stAr,"corr.")],["cmp","Écarts FR / AR",etat(stCmp,"écart(s)")]];
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      <PageHeader
+        title="Corriger un communiqué FR + AR"
+        sub="Les deux versions en un seul envoi · Correction de chacune et comparaison des deux"
+        right={<span style={{fontSize: 13,padding:"6px 12px",background:C.greenLight,borderRadius:999,color:C.green,display:"flex",alignItems:"center",gap:7}}><Icon n="bouclier" size={14}/>{consignes.length} consignes actives</span>}
+      />
+      <div style={{flex:1,overflowY:"auto",padding:"20px 36px 36px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr) minmax(280px,340px)",gap:16,alignItems:"stretch"}}>
+          <Card>
+            <SLabel>Version française</SLabel>
+            {zone(fileFr, stFr, setFileFr, frRef, "Déposer le communiqué FR", "Word (.docx) en français")}
+          </Card>
+          <Card>
+            <SLabel>Version arabe</SLabel>
+            {zone(fileAr, stAr, setFileAr, arRef, "Déposer le communiqué AR", "البلاغ بالعربية (.docx)")}
+          </Card>
+          <Card>
+            <SLabel>Dates du communiqué</SLabel>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.text,cursor:"pointer",marginBottom:8}}>
+              <input type="checkbox" checked={dateOn} onChange={e => setDateOn(e.target.checked)}/> Insérer ou rectifier les dates (FR et AR)
+            </label>
+            {dateOn && (
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                <div>
+                  <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Publication</div>
+                  <input type="date" value={pubDate} onChange={e => { setPubDate(e.target.value); if (!deadlineManual) setDeadline(computeDeadline(e.target.value)); }} style={{width:"100%",padding:"6px 8px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:13,color:C.text,boxSizing:"border-box"}}/>
+                  <div style={{fontSize:11,marginTop:3,color:pubDate && !isThursday(pubDate)?C.amber:C.text3}}>{formatLongFR(pubDate)}{pubDate && !isThursday(pubDate) ? " · pas un jeudi" : ""}</div>
+                </div>
+                <div>
+                  <div style={{fontSize:11.5,fontWeight:500,color:C.text2,marginBottom:4}}>Date limite</div>
+                  <input type="date" value={deadline} onChange={e => { setDeadline(e.target.value); setDeadlineManual(true); }} style={{width:"100%",padding:"6px 8px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:13,color:C.text,boxSizing:"border-box"}}/>
+                  <div style={{fontSize:11,marginTop:3,color:C.text3}}>{formatLongFR(deadline)}{deadlineManual ? <> · <span onClick={() => { setDeadline(computeDeadline(pubDate)); setDeadlineManual(false); }} style={{color:C.navy2,textDecoration:"underline",cursor:"pointer"}}>recalculer</span></> : " · J+10"}</div>
+                </div>
+              </div>
+            )}
+            <button onClick={lancer} disabled={!prets || enCours} style={{width:"100%",marginTop:12,minHeight:46,padding:"10px",border:"none",borderRadius:6,background:(!prets || enCours)?"#8B93A3":C.navy,color:"#fff",fontSize:14.5,fontWeight:500,cursor:(!prets || enCours)?"default":"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+              {enCours ? <><Spinner/><span>Correction et comparaison en cours…</span></> : <span>Corriger les deux et comparer</span>}
+            </button>
+            {!prets && <div style={{fontSize:11.5,color:C.text3,marginTop:6,textAlign:"center"}}>Chargez les deux versions pour lancer.</div>}
+          </Card>
+        </div>
+
+        <div role="tablist" style={{display:"flex",gap:6,marginTop:22,borderBottom:`1px solid ${C.border}`}}>
+          {onglets.map(([id,label,badge]) => (
+            <button key={id} role="tab" aria-selected={tab===id} onClick={() => setTab(id)}
+              style={{display:"flex",alignItems:"center",gap:8,padding:"9px 16px",border:"none",borderBottom:`2.5px solid ${tab===id?C.gold:"transparent"}`,background:"transparent",color:tab===id?C.navy:C.text2,fontSize:14,fontWeight:tab===id?600:500,cursor:"pointer",marginBottom:-1}}>
+              {label}{badge}
+            </button>
+          ))}
+        </div>
+
+        <div style={{display:tab==="fr"?"block":"none"}}>
+          <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: fileFr, docType: "cp_fr", runId, dates, onStatus: setStFr }}/>
+        </div>
+        <div style={{display:tab==="ar"?"block":"none"}}>
+          <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
+            embedded={{ file: fileAr, docType: "cp_ar", runId, dates, onStatus: setStAr }}/>
+        </div>
+        <div style={{display:tab==="cmp"?"block":"none"}}>
+          <ComparaisonPage consignes={consignes}
+            embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId, onStatus: setStCmp }}/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// embedded : comparaison intégrée au double envoi FR + AR. Les textes viennent des deux
+// pages de correction (même extraction), l'appel à /api/compare est inchangé.
+function ComparaisonPage({consignes, embedded}) {
   const [frName, setFrName] = useState("");
   const [frText, setFrText] = useState("");
   const [arName, setArName] = useState("");
@@ -1897,13 +2022,14 @@ function ComparaisonPage({consignes}) {
 
   const compare = async () => {
     setError("");
-    if (!frText || !arText) { setError("Charge les deux fichiers : la version française et la version arabe."); return; }
+    const textFr = embedded ? embedded.textFr : frText, textAr = embedded ? embedded.textAr : arText;
+    if (!textFr || !textAr) { setError("Charge les deux fichiers : la version française et la version arabe."); return; }
     setPhase("loading");
     try {
       const res = await fetch("/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ textFr: frText, textAr: arText, consignes }),
+        body: JSON.stringify({ textFr, textAr, consignes }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || ("HTTP " + res.status)); }
       const d = await res.json();
@@ -1915,6 +2041,11 @@ function ComparaisonPage({consignes}) {
       setPhase("idle");
     }
   };
+
+  const embRun = embedded ? embedded.runId : 0;
+  useEffect(() => { if (embRun) compare(); }, [embRun]);
+  const embStatus = embedded && embedded.onStatus;
+  useEffect(() => { if (embStatus) embStatus({ phase, n: discrepancies.length, error }); }, [phase, discrepancies.length, error]);
 
   const CATB = { chiffre:["#dbeafe","#1e40af"], date:["#fdf5e0","#7a4a00"], qualification:["#f0e8f8","#4a1a6e"], terminologie:["#e8f5ec","#1a5c2a"], autre:["#ece9e0","#5a5a4a"] };
   const CATL = { chiffre:"CHIFFRE", date:"DATE", qualification:"QUALIFICATION", terminologie:"TERMINOLOGIE", autre:"AUTRE" };
@@ -1937,7 +2068,7 @@ h1{font-size:20px;color:#0f2650}.meta{font-size:12px;color:#6a6a7a;margin-bottom
 table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border:1px solid #d8d3c8;padding:7px 9px;text-align:left;vertical-align:top}
 th{background:#0f2650;color:#fff;font-weight:600}.cat{font-variant:small-caps;color:#1e40af}.note{color:#4a4a6a}.ok{color:#1a5c2a;font-size:14px}</style></head>
 <body><h1>Rapport de comparaison bilingue FR / AR</h1>
-<div class="meta">FR : ${esc(frName||"version française")} &nbsp;·&nbsp; AR : ${esc(arName||"version arabe")} &nbsp;·&nbsp; ${discrepancies.length} écart(s)</div>
+<div class="meta">FR : ${esc((embedded ? embedded.frName : frName)||"version française")} &nbsp;·&nbsp; AR : ${esc((embedded ? embedded.arName : arName)||"version arabe")} &nbsp;·&nbsp; ${discrepancies.length} écart(s)</div>
 ${summary ? `<div class="sum">${esc(summary)}</div>` : ""}
 ${body}</body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -1962,18 +2093,18 @@ ${body}</body></html>`;
   );
 
   return (
-    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
-      <PageHeader
+    <div style={embedded ? {display:"flex",flexDirection:"column"} : {display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      {!embedded && <PageHeader
         title="Comparaison des communiqués FR et AR"
         sub="Charger la version FR et la version AR · Rapport des écarts entre les deux"
         right={<span style={{fontSize:11,padding:"3px 10px",background:C.cream2,border:`1px solid ${C.border}`,borderRadius:20,color:C.text2}}>FR ↔ AR</span>}
-      />
+      />}
 
-      {error && <div style={{margin:"16px 36px 0",padding:"10px 14px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
+      {error && <div style={{margin:embedded ? "16px 0 0" : "16px 36px 0",padding:"10px 14px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize: 13.5,color:C.red}}>{error}</div>}
 
-      <div ref={zoneRef} style={{flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
-        {/* Gauche : les deux fichiers */}
-        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <div ref={zoneRef} style={embedded ? {padding:"16px 0 0"} : {flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"grid",gridTemplateColumns:"minmax(320px,420px) minmax(0,1fr)",gap:20,alignItems:"start"}}>
+        {/* Gauche : les deux fichiers (masquée dans le double envoi) */}
+        <div style={embedded ? {display:"none"} : {display:"flex",flexDirection:"column",gap:12}}>
           <Card>
             <SLabel>Version française</SLabel>
             {dropZone(frName, handleFr, frRef, "Déposer le communiqué FR", "Word (.docx) en français")}
@@ -2158,6 +2289,7 @@ export default function App() {
           {page==="lettres"       && <CorrectionPage variant="lettre" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="rapports"      && <CorrectionPage variant="rapport" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="fiches"        && <CorrectionPage key="fiche" variant="fiche" consignes={consignes} history={history} setHistory={setHistory}/>}
+          {page==="bilingue"      && <BilinguePage consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}
