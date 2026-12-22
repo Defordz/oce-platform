@@ -31,7 +31,7 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
-import { NOUVEAUTES, nouveautesVues, marquerVues } from "./nouveautes.js";
+import { NOUVEAUTES, nouveautesVues, marquerVues, enAvant } from "./nouveautes.js";
 
 // ── PALETTE ──
 const C = {
@@ -177,7 +177,13 @@ function Sidebar({page, setPage, onNouveautes}) {
     return (
       <button type="button" className="oce-nav" onClick={() => setPage(id)} aria-current={on ? "page" : undefined}
         style={{display:"block",width:"100%",textAlign:"left",border:0,cursor:"pointer",padding:"9px 12px",borderRadius:6,background:on ? "rgba(255,255,255,.12)" : "transparent",boxShadow:on ? `inset 3px 0 0 ${C.gold}` : "none",color:on ? "#fff" : "#DCE3F0",fontSize: 13.5,fontWeight:on ? 500 : 400,lineHeight:1.4,transition:"background .15s"}}>
-        {label}
+        {enAvant(id) ? (
+          <span style={{display:"flex",alignItems:"center",gap:8}}>
+            <svg className={on ? undefined : "oce-etoile"} width="16" height="16" viewBox="0 0 24 24" fill={C.gold} aria-hidden="true" style={{flexShrink:0}}><path d="M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
+            <span style={{fontWeight:600,color:"#fff"}}>{label}</span>
+            <span style={{marginLeft:"auto",padding:"2px 8px",borderRadius:999,background:C.gold,color:C.navy,fontSize:11.5,fontWeight:600,lineHeight:1.4}}>Nouveau</span>
+          </span>
+        ) : label}
       </button>
     );
   };
