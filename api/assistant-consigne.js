@@ -15,6 +15,7 @@ const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
 const DOCTYPES = ['cp_fr', 'cp_ar', 'decision_ar', 'lettre_ar', 'lettre_fr', 'lettres', 'bilingue', 'tous'];
 const CATEGORIES = ['FORME', 'FOND', 'TERMINOLOGIE', 'BILINGUE'];
 const MAX_ROUNDS = 3;
+export const config = { maxDuration: 300 };
 
 const TOOL = {
   name: 'reponse_assistant',
@@ -169,7 +170,7 @@ export default async function handler(req, res) {
   try {
     let out = null, check = { errors: [], results: [] };
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      out = await callStructured({ apiKey, system, user, tool: TOOL, maxTokens: 4000 });
+      out = await callStructured({ apiKey, system, user, tool: TOOL, maxTokens: 12000 });
       if (out.statut !== 'proposition' || !out.consigne) break;
       const c = out.consigne;
       if (!DOCTYPES.includes(c.doctype) || !CATEGORIES.includes(c.category)) { out.statut = 'question'; out.message = 'À quel type de document cette consigne doit-elle s\'appliquer ?'; delete out.consigne; break; }

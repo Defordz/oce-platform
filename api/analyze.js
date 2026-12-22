@@ -4,7 +4,7 @@
 // Trois passes fusionnees : dates (deterministe), regex (deterministe), Claude (jugement).
 
 import { requireAppPassword } from '../lib/auth.js';
-import { callStructured } from '../lib/anthropic.js';
+import { callStructured, MODEL } from '../lib/anthropic.js';
 import { runDatePass } from '../lib/dates.js';
 import { runLetterChecks, letterCorrections, letterAddressee, applyLetterFormulas } from '../lib/lettres.js';
 import { verifyEntities } from '../lib/verify.js';
@@ -523,10 +523,9 @@ export default async function handler(req, res) {
     // Analyse principale et, pour les lettres, vérification en ligne des
     // dénominations, menées en parallèle.
     const [parsed, verif] = await Promise.all([
-      // Rapports : modèle de la relecture de langue au choix (Opus 5.5 par défaut depuis
-      // l'essai CVC/IFF du 13/11 : plus de fautes relevées que Sonnet, aucune correction
-      // fautive ; Haiku 5.5 n'avait relevé qu'une faute sur six sur Kenta).
-      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' || docType === 'fiche' ? 'claude-opus-5-5' : body.modele }),
+      // Rapports et fiches : toujours le modèle de la plateforme (essais du 13/11 : Opus
+      // relève plus de fautes que Sonnet, sans correction fautive ; Haiku une sur six).
+      callStructured({ apiKey, system, user, tool: isCommunique(docType) ? ANALYZE_TOOL_CP : ANALYZE_TOOL, maxTokens: MAX_TOKENS, model: docType === 'rapport' || docType === 'fiche' ? MODEL : body.modele, effort: body.effort }),
       verifierEnLigne ? verifyEntities({ apiKey, text, docType, envoi }) : Promise.resolve(null),
     ]);
 

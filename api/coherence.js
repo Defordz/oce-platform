@@ -189,7 +189,7 @@ export default async function handler(req, res) {
     const toolFiche = !avecSurlignage ? COHERENCE_TOOL_FICHE : { ...COHERENCE_TOOL_FICHE, input_schema: { ...COHERENCE_TOOL_FICHE.input_schema,
       properties: { ...COHERENCE_TOOL_FICHE.input_schema.properties, surlignages: PROP_SURLIGNAGES },
       required: [...COHERENCE_TOOL_FICHE.input_schema.required, 'surlignages'] } };
-    const out = await callStructured({ apiKey, system: fiche ? systemFiche : SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}${fiche ? 'FICHE DE SYNTHÈSE' : "RAPPORT D'INSTRUCTION"} :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: fiche ? toolFiche : COHERENCE_TOOL, maxTokens: 12000, model: 'claude-opus-5-5' });
+    const out = await callStructured({ apiKey, system: fiche ? systemFiche : SYSTEM, user: `${pseudonyme ? NOTE_PSEUDONYMES + "\nDans « observation », désigne les sociétés et les personnes par leurs codes, crochets compris. Deux codes différents désignent deux noms différents : c'est ainsi que tu repères deux prénoms différents pour une même personne.\n\n" : ''}${fiche ? 'FICHE DE SYNTHÈSE' : "RAPPORT D'INSTRUCTION"} :\n${text}${tronque ? '\n...[fin tronquée]' : ''}`, tool: fiche ? toolFiche : COHERENCE_TOOL, maxTokens: 24000 });
     const parType = {};
     const observations = (avecCoherence && Array.isArray(out.observations) ? out.observations : [])
       .filter(o => o && o.observation && o.extrait)

@@ -121,7 +121,7 @@ test('fiches : règles fixes du serveur (prise de contrôle, août, numéros de 
   assert.equal(appliquer('la loi n°104-12'), 'la loi n° 104-12');
 });
 
-test('fiches : prompt de langue propre, modèle Opus 5.5, règles fixes appliquées', async () => {
+test('fiches : prompt de langue propre, modèle Opus 5.6, règles fixes appliquées', async () => {
   const p = buildPrompt({ text: 'x', docType: 'fiche', opts: { forme: true }, consignes: REGLES_FICHE });
   assert.ok(p.system.includes('FICHE DE SYNTHÈSE'));
   assert.ok(p.system.includes('« prise de contrôle » (jamais « prise du contrôle »)'));
@@ -135,7 +135,7 @@ test('fiches : prompt de langue propre, modèle Opus 5.5, règles fixes appliqu�
   const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
   await handler({ method: 'POST', headers: { 'x-app-password': 'essai' }, body: { docType: 'fiche', opts: { forme: true }, consignes: [], text: 'C’est est une société.\nLa prise du contrôle exclusif de « Beta SA».' } }, res);
   globalThis.fetch = saved;
-  assert.equal(sent.model, 'claude-opus-5-5');
+  assert.equal(sent.model, 'claude-opus-5-6');
   assert.ok(!('controle_societes' in sent.tools[0].input_schema.properties));
   const c = res.body.corrections.map(x => x.suggested);
   assert.ok(c.some(s => s.includes('C’est une société')));

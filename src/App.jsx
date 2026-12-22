@@ -340,7 +340,7 @@ function decouper(text, max = RAPPORT_PARTIE) {
   if (cur) parts.push(cur);
   return parts;
 }
-const NOMS_MODELES = { "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
+const NOMS_MODELES = { "claude-opus-5-6": "Opus 5.6", "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
 const dollars = v => (v == null ? "?" : v.toLocaleString("fr-FR", { minimumFractionDigits: v < 0.1 ? 3 : 2, maximumFractionDigits: v < 0.1 ? 3 : 2 }) + " $");
 const CAT_OBS = {contradiction:"Contradiction",chiffres:"Chiffres",renvoi:"Renvoi",omission:"Omission",dates:"Dates",denominations:"Dénominations",qualification:"Qualification",conclusion:"Conclusion",renvois:"Renvois",autre:"Observation"};
 
@@ -379,7 +379,7 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   // Lettres : date d'envoi prevue (base des delais) et verification en ligne des denominations.
   const [envoi, setEnvoi] = useState(() => nextWorkingDay());
   const [verifierEnLigne, setVerifierEnLigne] = useState(true);
-  const modele = "claude-opus-5-5"; // comparé à Sonnet 5.5 le 13/11/2026 : Opus retenu
+  const modele = "claude-opus-5-6";
   const [verifications, setVerifications] = useState([]);
   const [destinataire, setDestinataire] = useState("auto");
   const [categorie, setCategorie] = useState(null);
@@ -397,10 +397,10 @@ function CorrectionPage({consignes, history, setHistory, variant}) {
   const [notes, setNotes] = useState([]); // notes de bas de page du rapport
   const [docXmlRapport, setDocXmlRapport] = useState(null); // document.xml et styles.xml du rapport (tableaux, capitales)
   const [cout, setCout] = useState(null);  // coût réel de l'analyse, en dollars
-  // Modèle fixé, sans choix pour l'utilisateur : Opus 5.5, retenu après les essais du
+  // Modèle fixé, sans choix pour l'utilisateur : Opus, retenu après les essais du
   // 13/11 (Haiku : une faute sur six sur Kenta ; Sonnet : moins de fautes relevées et
   // des corrections fautives sur CVC/IFF). La cohérence passe aussi par Opus.
-  const modeleLangue = "claude-opus-5-5";
+  const modeleLangue = "claude-opus-5-6";
   // Rapports : noms des sociétés et des personnes remplacés par des codes avant l'envoi.
   const [pseudoOn, setPseudoOn] = useState(true);
   const [noms, setNoms] = useState([]);
