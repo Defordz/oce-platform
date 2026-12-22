@@ -32,6 +32,7 @@ import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorre
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
 import { NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
+import { signaler } from "./usage.js";
 
 // ── PALETTE ──
 const C = {
@@ -1476,6 +1477,44 @@ function HistoriquePage({history}) {
 }
 
 // ── DASHBOARD ──
+// Utilisation de la plateforme par tous (comptage anonyme, api/usage.js).
+function UtilisationCard() {
+  const [u, setU] = useState(null);
+  const [erreur, setErreur] = useState(false);
+  useEffect(() => {
+    fetch(`/api/usage?version=${NOUVEAUTES.id}`, { headers: authHeaders() })
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(setU).catch(() => setErreur(true));
+  }, []);
+  const max = u ? Math.max(1, ...u.jours.map(j => j.n)) : 1;
+  const jours = u ? u.jours.slice(-14) : [];
+  const jj = iso => { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); };
+  return (
+    <Card style={{flexShrink:0}}>
+      <h2 style={{...H2,fontSize:17}}>Utilisation par tous les collègues</h2>
+      <p style={{fontSize:12.5,color:C.text2,margin:"4px 0 14px",lineHeight:1.5}}>Depuis la version de {NOUVEAUTES.date.toLowerCase()}. Comptage anonyme par navigateur : une personne qui utilise deux ordinateurs compte deux fois.</p>
+      {erreur ? <div role="alert" style={{fontSize:13,color:C.red}}>Les chiffres n'ont pas pu être chargés. Rouvrez le tableau de bord pour réessayer.</div>
+        : !u ? <div style={{fontSize:13,color:C.text3}}>Chargement…</div>
+        : <>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:16}}>
+            {[[u.navigateurs,"navigateurs actifs"],[u.fenetre,"ont vu l'annonce"],[u.refus,"ont choisi « Ne plus afficher »"],[u.groupe,"ont utilisé l'envoi groupé"]].map(([n, label]) => (
+              <div key={label}><div style={{fontSize:26,fontWeight:600,color:C.navy,lineHeight:1.1}}>{n}</div><div style={{fontSize:12.5,color:C.text2,marginTop:2}}>{label}</div></div>
+            ))}
+          </div>
+          {jours.length > 0 && <div style={{marginTop:18}}>
+            <div style={{fontSize:13,fontWeight:600,color:C.navy,marginBottom:8}}>Navigateurs actifs par jour</div>
+            {jours.map(j => (
+              <div key={j.jour} style={{display:"flex",alignItems:"center",gap:10,fontSize:12.5,marginBottom:6}}>
+                <span style={{flex:"0 0 96px",color:C.text2}}>{jj(j.jour)}</span>
+                <div style={{flex:1,height:8,background:C.cream2,borderRadius:4}}><div style={{height:8,borderRadius:4,background:C.navy2,width:`${Math.round(100 * j.n / max)}%`}}/></div>
+                <span style={{minWidth:24,textAlign:"right",fontWeight:600,color:C.text}}>{j.n}</span>
+              </div>
+            ))}
+          </div>}
+        </>}
+    </Card>
+  );
+}
+
 function DashboardPage({history}) {
   const total = history.length;
   const totalCorr = history.reduce((s,h) => s+h.corrections, 0);
@@ -1493,6 +1532,8 @@ function DashboardPage({history}) {
     <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
       <PageHeader title="Tableau de bord" sub="Statistiques et erreurs fréquentes"/>
       <div style={{flex:1,overflowY:"auto",padding:"22px 36px 36px",display:"flex",flexDirection:"column",gap:14}}>
+        <UtilisationCard/>
+        <h2 style={{...H2,fontSize:17,marginTop:8}}>Votre session en cours</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:11}}>
           {[["doc",total,"Documents traités",C.blueLight,C.navy],["crayon",totalCorr,"Corrections totales",C.amberLight,C.amber],["ok",0,"Acceptées",C.greenLight,C.green],["etoile",avg,"Score moyen",C.cream2,C.navy]].map(([icon,num,label,bg,fg]) => (
             <div key={label} style={{background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,padding:"16px 18px",display:"flex",alignItems:"center",gap:13}}>
@@ -1948,6 +1989,7 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
   const cocher = k => { if (enCours) return; if (!files[k]) { refs[k].current.click(); return; } setCoches(p => ({ ...p, [k]: !p[k] })); };
   const lancer = () => {
     if (!pret) return;
+    signaler("groupe", authHeaders());
     setRuns(r => Object.fromEntries(Object.keys(r).map(k => [k, r[k] + (envoye[k] ? 1 : 0)])));
     if (!tab || !envoye[tab]) setTab(["fr","ar","fiche"].find(k => envoye[k]));
   };
@@ -2358,6 +2400,9 @@ export default function App() {
     })();
   }, []);
 
+  // Comptage anonyme : une visite par jour et par navigateur.
+  useEffect(() => { if (authed) signaler(nouveautes ? "fenetre" : "visite", authHeaders()); }, [authed]);
+
   // Charge les consignes une fois connecte.
   useEffect(() => {
     if (authed) loadConsignes().catch(e => console.warn("Consignes : lecture serveur impossible, repli local.", e));
@@ -2399,7 +2444,7 @@ export default function App() {
           {page==="consignes"     && <ConsignesPage consignes={consignes} setConsignes={setConsignes} onSaveServer={saveConsignesToServer} onReloadServer={loadConsignes}/>}
         </main>
       </div>
-      {nouveautes && <NouveautesDialog onClose={plusAfficher => { marquerVues(plusAfficher); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
+      {nouveautes && <NouveautesDialog onClose={plusAfficher => { marquerVues(plusAfficher); if (plusAfficher) signaler("refus", authHeaders()); setNouveautes(false); }} onEssayer={() => setPage("bilingue")}/>}
     </>
   );
 }

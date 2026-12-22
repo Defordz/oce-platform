@@ -14,7 +14,7 @@ export const NOUVEAUTES = {
 
 // Rubrique mise en avant dans le menu (étoile et mention « Nouveau »), jusqu'à cette date incluse.
 export const MISE_EN_AVANT = { page: "bilingue", jusquau: "2027-01-31" };
-const jourLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const jourLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const enAvant = (page, jour = new Date()) => page === MISE_EN_AVANT.page && jourLocal(jour) <= MISE_EN_AVANT.jusquau;
 
 const CLE = "oce_nouveautes_vues";
