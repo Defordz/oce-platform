@@ -203,3 +203,11 @@ test('Test A-Ware : pays après un point, virgule arabe, mois collé, « sis »,
   const h = harmonizeWithRules([{ original: 'dont le siège social est sis Rembrandtsplein', suggested: 'dont le siège social est situé Rembrandtsplein' }], 'cp_fr', toutes);
   assert.equal(h.length, 0, 'la suggestion « situé » sans préposition est écartée');
 });
+
+test('A-05 : entreprise commune = « منشأة مشتركة »', async () => {
+  const { applyRules } = await import('../api/analyze.js');
+  const f = t => applyRules(t, 'cp_ar', seed);
+  assert.equal(f('إحداث مؤسسة مشتركة بين الطرفين'), 'إحداث منشأة مشتركة بين الطرفين');
+  assert.equal(f('المراقبة على رأسمال للمؤسسة المشتركة'), 'المراقبة على رأسمال للمنشأة المشتركة');
+  for (const ok of ['إحداث منشأة مشتركة', 'مؤسسة عمومية', 'مؤسسة مالية مشتركة']) assert.equal(f(ok), ok);
+});
