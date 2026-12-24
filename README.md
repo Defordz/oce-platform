@@ -83,7 +83,9 @@ oce-platform/
 │   └── export.js       ← Génération Word (serverless Vercel)
 ├── src/
 │   ├── main.jsx        ← Point d'entrée React
-│   └── App.jsx         ← Application complète
+│   ├── App.jsx         ← Menu, historique, tableau de bord, connexion
+│   ├── Corriger.jsx    ← Page unique « Corriger » (dossiers : useDossiers.js)
+│   └── Consignes.jsx   ← Liste et assistant de consignes
 ├── index.html          ← Page HTML
 ├── package.json        ← Dépendances
 ├── vite.config.js      ← Configuration build
@@ -96,7 +98,7 @@ oce-platform/
 ## 🔧 Mise à jour des consignes
 
 Les consignes sont modifiables directement dans l'interface :
-**Menu → Fiches de consignes → Sélectionner → Modifier → Enregistrer**
+**Menu → Consignes → Sélectionner → Modifier → Enregistrer**
 
 Pour une mise à jour permanente (persistance entre sessions), il faudra
 ultérieurement connecter une base de données (Vercel KV ou Supabase).
