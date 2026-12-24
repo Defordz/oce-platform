@@ -1,19 +1,19 @@
 // Fenêtre « Nouvelle version » affichée à l'ouverture de la plateforme : une fois par jour, trois
 // jours au plus, ou jusqu'à « Ne plus afficher ». Suivi par navigateur (le mot de passe est commun). Pour annoncer une nouvelle version : changer « id » et les textes.
 export const NOUVEAUTES = {
-  id: "2026-12",
+  id: "2026-12-corriger",
   titre: "Nouvelle version de la plateforme",
   date: "Décembre 2026",
   points: [
-    { icone: "liste", titre: "Envoi groupé", texte: "Communiqué FR, communiqué AR et fiche de synthèse en un seul envoi. Cochez seulement les documents prêts." },
-    { icone: "telecharger", titre: "Téléchargement immédiat", texte: "Dans l'envoi groupé, les boutons sont en haut de la page et s'activent dès que chaque document est prêt." },
-    { icone: "ok", titre: "Corrections plus précises", texte: "Pays des adresses, dates, virgules et numéros de loi sont mieux corrigés dans les communiqués, surtout en arabe." },
-    { icone: "horloge", titre: "Analyse plus rapide", texte: "Les communiqués sont relus en moins de temps." },
+    { icone: "doc", titre: "Une seule page pour tout corriger", texte: "Déposez tous vos documents en une fois. La plateforme reconnaît la langue, le type et les documents d'un même dossier." },
+    { icone: "telecharger", titre: "Tout télécharger en un clic", texte: "Les documents corrigés et le rapport des écarts FR / AR se téléchargent ensemble, en Word." },
+    { icone: "alerte", titre: "Points à vérifier dans le Word", texte: "Ils apparaissent en commentaires dans la marge, à côté des corrections." },
+    { icone: "liste", titre: "Consignes plus simples", texte: "Un seul bouton pour enregistrer, une recherche, et « Changer la consigne » à côté de chaque correction." },
   ],
 };
 
 // Rubrique mise en avant dans le menu (étoile et mention « Nouveau »), jusqu'à cette date incluse.
-export const MISE_EN_AVANT = { page: "bilingue", jusquau: "2027-01-31" };
+export const MISE_EN_AVANT = { page: "corriger", jusquau: "2027-01-31" };
 export const jourLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const enAvant = (page, jour = new Date()) => page === MISE_EN_AVANT.page && jourLocal(jour) <= MISE_EN_AVANT.jusquau;
 

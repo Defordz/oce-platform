@@ -72,7 +72,7 @@ function commentXml(id, texte, { author, initials, date }) {
  * @param {string|null} p.commentsXml  word/comments.xml existant, ou null
  * @param {string} p.relsXml       word/_rels/document.xml.rels
  * @param {string} p.contentTypesXml [Content_Types].xml
- * @param {{texte:string, extrait:string}[]} p.comments
+ * @param {{texte:string, extrait:string, general?:boolean}[]} p.comments
  * @returns {{documentXml, commentsXml, relsXml, contentTypesXml, ancres:number, nonLocalises:number}}
  */
 export function addComments({ documentXml, commentsXml, relsXml, contentTypesXml, footnotesXml = null, comments, author = 'OCE Correction', initials = 'OCE', date }) {
@@ -118,7 +118,11 @@ export function addComments({ documentXml, commentsXml, relsXml, contentTypesXml
     if (i < 0) i = findPara(spans.map(s => s.text), c.extrait);
     let texte = c.texte;
     if (i < 0) { const n = versNote(c.extrait); if (n) { i = n.i; texte = `(Note de bas de page n° ${n.num}) ` + texte; } }
-    if (i < 0) { i = Math.max(0, spans.findIndex(s => s.top)); nonLocalises++; texte = '(Passage non localisé dans le document.)\n' + texte; }
+    if (i < 0) {
+      i = Math.max(0, spans.findIndex(s => s.top));
+      // « general » : remarque sur tout le document, placée au début sans mention particulière.
+      if (!c.general) { nonLocalises++; texte = '(Passage non localisé dans le document.)\n' + texte; }
+    }
     const id = ++maxId;
     nouveaux.push(commentXml(id, texte, { author, initials, date }));
     if (!parPara.has(i)) parPara.set(i, []);

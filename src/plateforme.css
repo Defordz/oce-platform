@@ -1,0 +1,118 @@
+/* Mise en page et éléments communs. Couleurs : mêmes valeurs que la palette C de ui.jsx. */
+:root { --marine: #12284F; --marine2: #1F3B6E; --or: #C9A646; --creme: #F7F5EF; --bord: #E3DED2; --champ: #8794AD; --texte: #1C2333; --texte2: #4D5566; --bleu: #E9EEF7; --vert: #1E6B3A; --ambre: #7A4A00; --rouge: #A3261F; --marge: 36px; }
+:focus-visible { outline: 3px solid #1F5FBF; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.cadre { display: flex; height: 100vh; overflow: hidden; background: var(--creme); }
+.cadre > main { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cadre > main > div { flex: 1; min-height: 0; }
+.menu { width: 236px; flex-shrink: 0; height: 100vh; overflow-y: auto; background: var(--marine); display: flex; flex-direction: column; }
+.menu :focus-visible { outline-color: #fff; outline-offset: -3px; }
+.menu-tete { padding: 22px 20px 18px; }
+.menu-logo { background: #fff; border-radius: 6px; padding: 8px 10px; }
+.menu nav { display: flex; flex-direction: column; gap: 3px; padding: 4px 12px 20px; }
+.menu nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 9px 12px; border: 0; border-radius: 6px; background: transparent; color: #DCE3F0; font-size: 15px; text-align: left; cursor: pointer; }
+.menu nav button[aria-current] { background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--or); }
+.menu nav button:not([aria-current]):hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.pastille { padding: 1px 9px; border-radius: 999px; background: var(--or); color: var(--marine); font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.defile { height: 100%; overflow-y: auto; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px var(--marge) 48px; display: flex; flex-direction: column; gap: 18px; font-size: 15px; }
+.page h1 { margin: 0; font: 600 28px/1.2 "Source Serif 4", Georgia, serif; color: var(--marine); }
+.page h2 { margin: 0; font: 600 20px/1.3 "Source Serif 4", Georgia, serif; color: var(--marine); overflow-wrap: anywhere; }
+.page p { margin: 4px 0 0; }
+.muet { color: var(--texte2); font-size: 14px; }
+.centre { text-align: center; }
+.vert { color: var(--vert); font-weight: 600; }
+.ambre { color: var(--ambre); }
+.carte { background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 18px 20px; }
+.rang { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.large { flex: 1 1 240px; min-width: 0; }
+.nom { font-weight: 600; overflow-wrap: anywhere; }
+.doc { border-top: 1px solid #EEEAE0; padding: 12px 0; margin-top: 12px; }
+.doc + .doc { margin-top: 0; }
+.doc:last-child { padding-bottom: 0; }
+.note { font-size: 14px; color: var(--ambre); }
+.note.rouge { color: var(--rouge); }
+.alerte { padding: 13px 16px; border: 1px solid #EEDDB4; border-radius: 8px; background: #FFFAEE; }
+.alerte.rouge { border-color: #F0D3CF; background: #FDF6F5; color: var(--rouge); }
+
+.bouton { min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid var(--champ); border-radius: 7px; background: #fff; color: var(--marine); font-size: 15px; font-weight: 600; cursor: pointer; }
+.bouton:hover { background: var(--bleu); }
+.bouton.fort { background: var(--marine); border-color: var(--marine); color: #fff; }
+.bouton.fort:hover { background: var(--marine2); }
+.bouton.or { background: var(--or); border-color: var(--or); color: var(--texte); }
+.bouton.or:hover { background: #D6B65C; }
+.bouton.danger { color: var(--rouge); border-color: var(--rouge); }
+.bouton.grand { width: 100%; min-height: 54px; font-size: 16px; }
+.bouton:disabled { background: #EDEAE2; border-color: #C9C5BA; color: #5F6675; cursor: not-allowed; }
+.lien { border: 0; background: none; padding: 5px 0; min-height: 30px; color: var(--marine2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lien:disabled { color: #5F6675; text-decoration: none; cursor: not-allowed; }
+
+.depot { width: 100%; padding: 50px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 2px dashed var(--champ); border-radius: 12px; background: #fff; color: var(--marine); text-align: center; cursor: pointer; }
+.depot:hover, .depot.survol { background: var(--bleu); border-color: var(--marine2); }
+.depot b { font: 600 23px "Source Serif 4", Georgia, serif; }
+.depot.petit { padding: 14px; flex-flow: row wrap; justify-content: center; }
+.depot.petit b { font: 600 15px "Inter", sans-serif; }
+
+.page select, .page input[type="date"], .page input[type="text"], .page input[type="search"], .fenetre input[type="password"], .fenetre select, .volet textarea { min-height: 42px; padding: 0 10px; border: 1px solid var(--champ); border-radius: 6px; background: #fff; color: var(--texte); font-size: 14px; }
+select.manque { border: 2px solid var(--ambre) !important; }
+.champ { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; }
+.champ > label { font-size: 13.5px; font-weight: 600; }
+.champ small, .option small, .point small { font-size: 13px; color: var(--texte2); line-height: 1.5; }
+.case { display: flex; align-items: center; gap: 9px; min-height: 32px; cursor: pointer; }
+.case input, .option input { width: 17px; height: 17px; flex: none; accent-color: var(--marine); }
+.reglage-dossier { margin-top: 12px; padding: 12px 16px; border-radius: 8px; background: var(--creme); display: flex; flex-direction: column; gap: 10px; }
+.dates { display: flex; flex-direction: column; gap: 8px; }
+.option { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--bord); border-radius: 7px; background: #fff; cursor: pointer; }
+.option.on { border-color: var(--marine2); background: var(--bleu); }
+.option b { display: block; font-weight: 600; font-size: 14px; }
+.option small { display: block; }
+.option input { margin-top: 2px; }
+.plus > summary { width: max-content; max-width: 100%; padding: 5px 0; color: var(--marine2); font-size: 14px; cursor: pointer; }
+.reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; padding: 6px 0 4px; }
+.noms { margin: 10px 0; padding: 14px 16px; border: 1px solid var(--champ); border-radius: 8px; background: var(--creme); display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.noms h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--marine); }
+.resultats { margin-top: 12px; padding: 14px; border-radius: 8px; background: var(--creme); }
+.point { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 13px; margin-bottom: 8px; border: 1px solid #EEDDB4; border-radius: 6px; background: #FFFAEE; font-size: 14px; line-height: 1.55; }
+.encours { display: inline-flex; align-items: center; gap: 10px; color: var(--marine2); font-size: 14px; }
+.chrono { font-variant-numeric: tabular-nums; }
+.invisible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.fenetre { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 24px 28px; border: 0; border-top: 4px solid var(--or); border-radius: 10px; color: var(--texte); box-shadow: 0 24px 70px rgba(18, 40, 79, .28); font-size: 15px; }
+.fenetre h2 { margin: 0 0 8px; font: 600 21px/1.3 "Source Serif 4", Georgia, serif; color: var(--marine); }
+.fenetre p { margin: 0 0 12px; color: var(--texte2); line-height: 1.5; }
+.volet { max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--creme); color: var(--texte); box-shadow: -6px 0 24px rgba(0, 0, 0, .15); }
+.fenetre::backdrop, .volet::backdrop { background: rgba(15, 38, 80, .45); }
+
+.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tableau th, .tableau td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #EEEAE0; vertical-align: top; }
+.tableau th { font-size: 13px; color: var(--texte2); }
+.deroule { overflow-x: auto; }
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+
+.consignes { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.consignes-corps { flex: 1; min-height: 0; padding: 18px var(--marge) 28px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 14px; }
+.consignes-liste { background: #fff; border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.consignes-liste ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.consignes-liste li button { width: 100%; display: flex; gap: 9px; align-items: baseline; padding: 10px 12px; border: 0; border-bottom: 1px solid #F1EEE5; border-left: 3px solid transparent; background: #fff; color: var(--texte); text-align: left; font-size: 14px; cursor: pointer; }
+.consignes-liste li button:hover { background: var(--creme); }
+.consignes-liste li button[aria-current] { background: var(--bleu); border-left-color: var(--marine2); }
+.consignes-liste :focus-visible { outline-offset: -3px; }
+.consignes-fiche { background: #fff; border: 1px solid var(--bord); border-radius: 8px; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+/* Fenêtre étroite ou zoom à 200 % : le menu passe en haut, les colonnes s'empilent, la page défile. */
+@media (max-width: 860px) {
+  :root { --marge: 16px; }
+  .cadre { height: auto; min-height: 100vh; flex-direction: column; overflow: visible; }
+  .cadre > main { overflow: visible; }
+  .menu { width: 100%; height: auto; }
+  .menu-tete { padding: 10px 16px 4px; }
+  .menu-logo { display: none; }
+  .menu nav { flex-flow: row wrap; padding: 4px 10px 10px; }
+  .menu nav button { width: auto; }
+  .defile, .consignes { height: auto; overflow: visible; }
+  .consignes-corps { grid-template-columns: minmax(0, 1fr); }
+  .consignes-liste { max-height: 320px; }
+}

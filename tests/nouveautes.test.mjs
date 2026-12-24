@@ -25,9 +25,9 @@ test('une fois par jour, trois jours au plus, ou jusqu’à « Ne plus afficher 
 test('aucun nom de modèle ni tiret long dans les textes', () => {
   assert.doesNotMatch(JSON.stringify(NOUVEAUTES), /claude|opus|anthropic|sonnet|haiku|—/i);
 });
-test('envoi groupé mis en avant jusqu’au 31 janvier 2027 inclus', () => {
-  assert.equal(enAvant('bilingue', new Date(2026, 11, 22)), true);
-  assert.equal(enAvant('bilingue', new Date(2027, 0, 31, 23, 59)), true);
-  assert.equal(enAvant('bilingue', new Date(2027, 1, 1)), false);
-  assert.equal(enAvant('lettres', new Date(2026, 11, 22)), false);
+test('page Corriger mise en avant jusqu’au 31 janvier 2027 inclus', () => {
+  assert.equal(enAvant('corriger', new Date(2026, 11, 22)), true);
+  assert.equal(enAvant('corriger', new Date(2027, 0, 31, 23, 59)), true);
+  assert.equal(enAvant('corriger', new Date(2027, 1, 1)), false);
+  assert.equal(enAvant('consignes', new Date(2026, 11, 22)), false);
 });

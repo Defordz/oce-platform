@@ -109,6 +109,17 @@ CONSIGNES EXISTANTES (code, type, mode, titre, règle) :
 ${existing}`;
 }
 
+// Révision d'une consigne existante : la fiche complète est donnée au modèle, qui la remplace
+// au lieu d'en créer une seconde (une même règle à un seul endroit).
+export function demandeDeRevision(c) {
+  const { code, doctype, category, mode, label, text, examples, regex } = c;
+  return `RÉVISION : l'utilisateur veut changer la consigne existante ${code}, pas en ajouter une autre. Voici sa fiche complète :
+${JSON.stringify({ doctype, category, mode, label, text, examples, regex })}
+Ta proposition la remplacera. Garde tout ce qu'elle prévoit déjà et que la demande ne contredit pas (règle, exemples, expressions régulières), et intègre le changement demandé. Laisse « doublon » vide pour ${code}. Si la demande ne dit pas ce qu'il fallait écrire, pose la question.
+
+`;
+}
+
 const PREFIX = {
   cp_fr: { FORME: 'F', FOND: 'D', TERMINOLOGIE: 'T', BILINGUE: 'B' }, cp_ar: 'A',
   decision_ar: { FORME: 'DEC-F', FOND: 'DEC-S', TERMINOLOGIE: 'DEC-T', BILINGUE: 'DEC-T' },
@@ -166,8 +177,11 @@ export default async function handler(req, res) {
 
   const existing = consignes.filter(c => c && c.code).map(c => `${c.code} | ${c.doctype} | ${c.mode} | ${c.label}${c.active === false ? ' (inactive)' : ''}${c.text ? ` | ${String(c.text).replace(/\s+/g, ' ').slice(0, 300)}` : ''}`).join('\n') || '(aucune)';
   const system = systemPrompt(existing);
+  const ancienne = body.reviser ? consignes.find(c => c && c.code === body.reviser) : null;
+  if (body.reviser && !ancienne) return res.status(400).json({ error: `La consigne ${body.reviser} n'existe plus dans la liste. Rechargez les consignes.` });
+  const revision = ancienne ? demandeDeRevision(ancienne) : '';
   const transcript = messages.map(m => `${m.role === 'user' ? 'UTILISATEUR' : 'ASSISTANT'} : ${m.content.trim()}`).join('\n\n');
-  let user = `CONVERSATION :\n${transcript}\n\nRéponds au dernier message de l'utilisateur.`;
+  let user = `${revision}CONVERSATION :\n${transcript}\n\nRéponds au dernier message de l'utilisateur.`;
 
   try {
     let out = null, check = { errors: [], results: [] };
@@ -180,7 +194,7 @@ export default async function handler(req, res) {
       if (!Array.isArray(c.regex) || !c.regex.length) { check = { errors: ['Mode « regex » sans expression.'], results: [] }; }
       else check = runTests(c, out.tests);
       if (!check.errors.length) break;
-      user = `CONVERSATION :\n${transcript}\n\nTa proposition précédente a échoué à la vérification :\n${JSON.stringify({ regex: c.regex, tests: out.tests })}\n${check.errors.map(e => '- ' + e).join('\n')}\nCorrige les expressions (ou les essais s'ils étaient mal écrits), ou passe en mode « claude » si la correction ne peut pas être mécanique.`;
+      user = `${revision}CONVERSATION :\n${transcript}\n\nTa proposition précédente a échoué à la vérification :\n${JSON.stringify({ regex: c.regex, tests: out.tests })}\n${check.errors.map(e => '- ' + e).join('\n')}\nCorrige les expressions (ou les essais s'ils étaient mal écrits), ou passe en mode « claude » si la correction ne peut pas être mécanique.`;
     }
     if (out.statut !== 'proposition' || !out.consigne) {
       return res.status(200).json({ statut: 'question', message: out.message || 'Pouvez-vous préciser la correction voulue ?', doublon: out.doublon || '' });
@@ -192,7 +206,7 @@ export default async function handler(req, res) {
       c.mode = 'claude'; c.regex = null; check = { errors: [], results: [] };
       note = " La correction automatique n'a pas pu être garantie sur les essais : la consigne sera appliquée par le correcteur à la lecture.";
     }
-    const code = nextCode(c.doctype, c.category, consignes);
+    const code = ancienne ? ancienne.code : nextCode(c.doctype, c.category, consignes);
     const today = new Date().toISOString().slice(0, 10);
     const fiche = {
       scope: ['tout'], active: true, regex: c.mode === 'regex' ? c.regex.map(r => ({ find: r.find, replace: r.replace, flags: (r.flags || 'g').includes('g') ? r.flags : r.flags + 'g', label: r.label })) : null,
