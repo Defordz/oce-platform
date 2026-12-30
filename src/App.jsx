@@ -523,7 +523,6 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   };
 
   const steps = ["Lecture du document…","Chargement des consignes…","Analyse forme et fond…","Vérification terminologique…","Génération des corrections…"];
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const post = async (url, body) => {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
@@ -659,11 +658,8 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
     if (relu) return analyzeRapport(text);
     setPhase("loading"); setLoadStep(0); setStatuses({}); setError(""); setNotApplied([]); setWarnings([]); setVerifications([]); setCategorie(null);
 
-    // Animate steps
-    for (let i = 0; i < steps.length; i++) {
-      setLoadStep(i);
-      await sleep(400 + Math.random() * 300);
-    }
+    // Les étapes défilent pendant l'analyse : elles ne retardent pas l'envoi du texte.
+    const defilement = setInterval(() => setLoadStep(i => Math.min(i + 1, steps.length - 1)), 550);
 
     try {
       // La cle Anthropic reste cote serveur : on passe par /api/analyze.
@@ -695,6 +691,8 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       setError("Erreur lors de l'analyse : " + err.message);
       setPhase("idle");
       return;
+    } finally {
+      clearInterval(defilement);
     }
     setPhase("results");
   };
