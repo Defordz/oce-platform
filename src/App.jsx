@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { nextThursday, computeDeadline, isThursday, formatLongFR, toISO, addDays, weekday } from "../lib/dates.js";
 import { holidayOn } from "../lib/feries.js";
 import { DELAI_AUDITION_LEGAL, DELAI_REPONSE_MIN } from "../lib/lettres.js";
+import { decodeXml, sniffFileKind, lireWord } from "./lectureWord.js";
+import { TYPES_NOM, typeDuDocument, partiesDe, groupesDe, operationDesParties, operationDe, nomDocument, nomSur, nomUnique } from "./nommage.js";
 
 // Prochain jour ouvré (aujourd'hui compris) : ni samedi, ni dimanche, ni jour férié.
 const nextWorkingDay = () => {
@@ -31,7 +33,7 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
-import { NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
+import { jourLocal, NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
 import { signaler } from "./usage.js";
 
 // ── PALETTE ──
@@ -81,20 +83,6 @@ const CAT_BG = {FORME:"#dbeafe",FOND:"#fdf5e0",TERMINOLOGIE:"#e8f5ec",BILINGUE:"
 const CAT_FG = {FORME:"#1e40af",FOND:"#7a4a00",TERMINOLOGIE:"#1a5c2a",BILINGUE:"#4a1a6e"};
 const TYPE_BORDER = {forme:"#3b82f6",fond:C.gold,terminologie:C.green,bilingue:C.purple};
 
-// Detecte le vrai format d'un fichier d'apres sa signature (octets de tete),
-// independamment de l'extension qui peut mentir :
-//   - .docx (et tout fichier Office moderne) = archive ZIP : 50 4B ("PK")
-//   - .doc ancien = fichier composite OLE2 : D0 CF 11 E0 A1 B1 1A E1
-// Le texte des balises <w:t> est du XML : « & » y est écrit « &amp; ». On le
-// décode à la lecture (extraction et moteur) et on le recode à l'écriture.
-const decodeXml = s => String(s).replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|lt|gt|quot|apos|amp);/g, (m, h, d) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ({"&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'","&amp;":"&"})[m]);
-
-function sniffFileKind(arrayBuffer) {
-  const b = new Uint8Array(arrayBuffer.slice(0, 8));
-  if (b[0] === 0x50 && b[1] === 0x4b) return "zip";
-  if (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0) return "ole";
-  return "other";
-}
 const DOC_ANCIEN_MSG = "Ce fichier est un ancien format Word (.doc). Ouvrez-le dans Word puis enregistrez-le au format .docx (Fichier ▸ Enregistrer sous ▸ Document Word .docx), et rechargez-le ici.";
 
 function Spinner() {
@@ -123,6 +111,7 @@ const ICONES = {
   assistant: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>,
   bouclier: <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>,
   cadenas: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
+  etiquette: <><path d="M11 4H4v7l9 9 7-7z"/><path d="M8 8v.01"/></>,
   crayon: <path d="M4 20h4L19 9l-4-4L4 16z"/>,
   etoile: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>,
 };
@@ -141,6 +130,14 @@ const btnIcone = (on, sorte) => {
   return {width:36,height:36,borderRadius:6,border:`1px solid ${on ? bd : C.border}`,background:on ? bg : "#fff",color:on ? fg : C.text3,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0};
 };
 const btnSecondaire = {minHeight:34,padding:"0 12px",borderRadius:6,border:`1px solid ${C.border2}`,background:"#fff",color:C.navy,fontSize: 13,fontWeight:500,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6};
+
+const champNom = {flex:1,minWidth:0,width:"100%",padding:"8px 10px",border:`1px solid ${C.border2}`,borderRadius:6,fontFamily:"inherit",fontSize:14,color:C.text,background:"#fff",boxSizing:"border-box"};
+const lienNom = {padding:0,border:0,background:"transparent",color:C.navy2,fontSize:12.5,textDecoration:"underline",cursor:"pointer"};
+const telechargerBlob = (blob, nom) => {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = nom; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 // Fenêtre « Nouvelle version » : <dialog> natif (touche Échap, focus gardé dans la fenêtre).
 function NouveautesDialog({onClose, onEssayer}) {
@@ -206,6 +203,7 @@ function Sidebar({page, setPage, onNouveautes}) {
         {rubrique("Rapporteur")}
         {item("correction","Communiqués")}
         {item("bilingue","Envoi groupé")}
+        {item("nommage","Nommer les documents")}
         {item("decisions","Décisions")}
         {item("lettres","Lettres")}
         {item("rapports","Rapports d'instruction")}
@@ -471,6 +469,19 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   useEffect(() => { setNoms(texteRapport ? detecterNoms(texteRapport, docXmlRapport || {}).entites : []); setAjoutsNoms(""); setApercu(false); }, [texteRapport, docXmlRapport]);
   const tablePseudo = useMemo(() => (pseudoOn && texteRapport ? construireTable(texteRapport, noms, ajoutsNoms.split("\n").map(x => x.trim()).filter(Boolean)) : null), [pseudoOn, texteRapport, noms, ajoutsNoms]);
   const fileRef = useRef();
+  // Communiqués et fiches : le Word téléchargé porte le nom de l'opération, modifiable, au lieu de
+  // celui du fichier reçu (« CPFR.docx »), suivi de la date du jour. Dans l'envoi groupé, tous les
+  // documents reprennent l'opération lue dans le communiqué français.
+  const operationFr = (embedded && embedded.operationFr) || "";
+  const nomPropose = useMemo(() => {
+    const lue = fileContent && TYPES_NOM[docType] ? operationDe(fileContent, docType) : "";
+    return nomDocument(docType, operationFr || lue, jourLocal(new Date()));
+  }, [fileContent, docType, operationFr]);
+  const nomOrigine = nomSur((fileName || "document").replace(/\.docx$/i, ""));
+  const [nomSaisi, setNomSaisi] = useState(null); // null : nom proposé
+  useEffect(() => setNomSaisi(null), [fileContent, docType]);
+  const nomWord = (nomSaisi === null ? nomPropose : nomSur(nomSaisi)) || nomOrigine;
+  const suffixe = relu ? "_relu.docx" : "_corrections.docx";
 
   const handleFile = async f => {
     if (!f) return;
@@ -523,7 +534,6 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   };
 
   const steps = ["Lecture du document…","Chargement des consignes…","Analyse forme et fond…","Vérification terminologique…","Génération des corrections…"];
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const post = async (url, body) => {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
@@ -659,11 +669,8 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
     if (relu) return analyzeRapport(text);
     setPhase("loading"); setLoadStep(0); setStatuses({}); setError(""); setNotApplied([]); setWarnings([]); setVerifications([]); setCategorie(null);
 
-    // Animate steps
-    for (let i = 0; i < steps.length; i++) {
-      setLoadStep(i);
-      await sleep(400 + Math.random() * 300);
-    }
+    // Les étapes défilent pendant l'analyse : elles ne retardent pas l'envoi du texte.
+    const defilement = setInterval(() => setLoadStep(i => Math.min(i + 1, steps.length - 1)), 550);
 
     try {
       // La cle Anthropic reste cote serveur : on passe par /api/analyze.
@@ -695,6 +702,8 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       setError("Erreur lors de l'analyse : " + err.message);
       setPhase("idle");
       return;
+    } finally {
+      clearInterval(defilement);
     }
     setPhase("results");
   };
@@ -706,7 +715,7 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   const embRun = embedded ? embedded.runId : 0;
   useEffect(() => { if (embRun) analyze(); }, [embRun]);
   const embStatus = embedded && embedded.onStatus;
-  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error, manques: notApplied.length, aVerifier: !!controleFinal && !controleFinal.ok }); }, [fileName, fileContent, phase, corrections.length, observations.length, error, notApplied, controleFinal]);
+  useEffect(() => { if (embStatus) embStatus({ fileName, text: fileContent, phase, n: corrections.length + (relu ? observations.length : 0), error, manques: notApplied.length, aVerifier: !!controleFinal && !controleFinal.ok, nomWord: nomWord + suffixe }); }, [nomWord, fileName, fileContent, phase, corrections.length, observations.length, error, notApplied, controleFinal]);
 
   const setStatus = (i, s) => setStatuses(p => ({...p, [i]: s}));
   const acceptAll = () => { const m = {}; corrections.forEach((_, i) => m[i] = "accepted"); setStatuses(m); };
@@ -981,7 +990,7 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = (fileName||"document").replace(/\.docx$/i, "") + (relu ? "_relu.docx" : "_corrections.docx");
+      a.download = nomWord + suffixe;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
@@ -1395,6 +1404,21 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
                   );
                 })}
               </Card>
+              )}
+
+              {TYPES_NOM[docType] && fileBytes && (
+                <Card>
+                  <label htmlFor={`nom-word-${docType}`} style={{display:"block",fontSize:13.5,fontWeight:600,color:C.navy,marginBottom:6}}>Nom du fichier Word</label>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <input id={`nom-word-${docType}`} type="text" value={nomSaisi === null ? nomWord : nomSaisi} onChange={e => setNomSaisi(e.target.value)} style={champNom}/>
+                    <span style={{fontSize:13,color:C.text2,flexShrink:0}}>{suffixe}</span>
+                  </div>
+                  <div style={{display:"flex",flexWrap:"wrap",gap:12,alignItems:"center",marginTop:8,fontSize:12.5,color:C.text2}}>
+                    <span style={{wordBreak:"break-word"}}>{nomPropose ? "" : "Les noms des parties n'ont pas été trouvés dans le document. "}Fichier reçu : {fileName}</span>
+                    {nomPropose && nomWord !== nomOrigine && <button type="button" onClick={() => setNomSaisi(nomOrigine)} style={lienNom}>Garder le nom reçu</button>}
+                    {nomPropose && nomWord !== nomPropose && <button type="button" onClick={() => setNomSaisi(null)} style={lienNom}>Reprendre le nom de l'opération</button>}
+                  </div>
+                </Card>
               )}
 
               <button onClick={downloadWord} style={{width:"100%",minHeight:54,padding:"12px",border:"none",borderRadius:8,background:C.gold,color:C.text,fontSize: 15,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
@@ -1991,6 +2015,7 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
   envoye.cmp = deuxVersions && coches.cmp;
   const nDocs = ["fr","ar","fiche"].filter(k => envoye[k]).length;
   const pret = nDocs > 0 && !enCours;
+  const operationFr = useMemo(() => (coches.fr && stFr.text ? operationDe(stFr.text, "cp_fr") : ""), [coches.fr, stFr.text]);
 
   // Déposer un fichier coche le document ; cocher sans fichier ouvre le choix du fichier.
   const deposer = (k, f) => { if (!f || enCours) return; setFiles(p => ({ ...p, [k]: f })); setCoches(p => ({ ...p, [k]: true })); };
@@ -2077,6 +2102,9 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
                     style={{width:"100%",minHeight:50,padding:"10px 12px",border:word && prete ? "1px solid transparent" : `1px solid ${C.border2}`,borderRadius:8,background:!prete ? C.cream : word ? C.gold : "#fff",color:prete ? C.text : C.text3,fontSize:14.5,fontWeight:600,cursor:prete ? "pointer" : "default",display:"flex",alignItems:"center",justifyContent:"center",gap:9}}>
                     {x.phase === "loading" ? <Spinner/> : <Icon n="telecharger" size={17}/>}{label}
                   </button>
+                  {word && prete && x.nomWord && (
+                    <button type="button" onClick={() => setTab(k)} title="Modifier le nom du fichier" style={{display:"block",width:"100%",border:0,background:"transparent",padding:"5px 2px 0",fontSize:12.5,color:C.text2,textAlign:"left",wordBreak:"break-word",cursor:"pointer"}}>{x.nomWord}</button>
+                  )}
                   {(x.manques > 0 || x.aVerifier) && (
                     <button type="button" onClick={() => setTab(k)} style={{display:"block",width:"100%",border:0,background:"transparent",padding:"5px 2px 0",fontSize:12.5,color:C.amber,textAlign:"left",textDecoration:"underline",cursor:"pointer"}}>
                       {x.manques > 0 ? `${x.manques} correction${x.manques > 1 ? "s" : ""} à faire à la main : voir en bas de l'onglet` : "Points à vérifier : voir en bas de l'onglet"}
@@ -2104,16 +2132,127 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
         </div>
         <div style={{display:tab==="ar"?"block":"none"}}>
           <CorrectionPage consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr, dl: dl.ar }}/>
+            embedded={{ file: files.ar, docType: "cp_ar", runId: runs.ar, dates, onStatus: setStAr, dl: dl.ar, operationFr }}/>
         </div>
         <div style={{display:tab==="fiche"?"block":"none"}}>
           <CorrectionPage variant="fiche" consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche }}/>
+            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche, operationFr }}/>
         </div>
         <div style={{display:tab==="cmp"?"block":"none"}}>
           <ComparaisonPage consignes={consignes}
             embedded={{ textFr: stFr.text, textAr: stAr.text, frName: stFr.fileName, arName: stAr.fileName, runId: runs.cmp, onStatus: setStCmp, dl: dl.cmp }}/>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Nommer les documents : dépôt en vrac, nom tiré du contenu, téléchargement. Rien n'est envoyé :
+// les fichiers sont lus dans le navigateur et rendus à l'identique, seul leur nom change.
+function NommagePage() {
+  const [docs, setDocs] = useState([]); // { id, recu, octets, texte, type, parties, saisie } ; saisie : opération écrite à la main, sinon null
+  const [date, setDate] = useState(() => jourLocal(new Date()));
+  const [refus, setRefus] = useState([]);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const ref = useRef(null), compteur = useRef(0);
+
+  const deposer = async liste => {
+    const fichiers = [...(liste || [])];
+    if (!fichiers.length || occupe) return;
+    setOccupe(true); setErreur("");
+    const lus = [], refuses = [];
+    for (const f of fichiers) {
+      try {
+        const { octets, texte } = await lireWord(f), type = typeDuDocument(texte) || "";
+        lus.push({ id: ++compteur.current, recu: f.name, octets, texte, type, parties: partiesDe(texte, type), saisie: null });
+      } catch (e) { refuses.push({ nom: f.name, message: e.message }); }
+    }
+    setDocs(p => [...p, ...lus]); setRefus(refuses); setOccupe(false);
+  };
+  const maj = (id, x) => setDocs(p => p.map(d => (d.id === id ? { ...d, ...x } : d)));
+  const changerType = (d, type) => maj(d.id, { type, parties: partiesDe(d.texte, type) });
+
+  // Sans type ou sans opération, le document garde le nom reçu.
+  // Les groupes lus dans un communiqué servent aux autres documents des mêmes sociétés.
+  const pris = new Set(), groupes = groupesDe(docs.map(d => d.parties));
+  const lignes = docs.map(d => {
+    const operation = d.saisie === null ? operationDesParties(d.parties, groupes) : d.saisie;
+    const nouveau = nomDocument(d.type, operation, date);
+    return { ...d, operation, renomme: !!nouveau, nom: nomUnique(nouveau || nomSur(d.recu.replace(/\.docx$/i, "")) || "document", pris) + ".docx" };
+  });
+  const aCompleter = lignes.filter(l => !l.renomme).length;
+  const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const telecharger = async () => {
+    if (!lignes.length) return;
+    if (lignes.length === 1) { telechargerBlob(new Blob([lignes[0].octets], { type: mime }), lignes[0].nom); return; }
+    try {
+      const zip = new JSZip();
+      lignes.forEach(l => zip.file(l.nom, l.octets));
+      telechargerBlob(await zip.generateAsync({ type: "blob" }), `Documents OCE ${new Date().toLocaleDateString("fr-CA")}.zip`);
+    } catch (e) { setErreur("Le fichier ZIP n'a pas pu être préparé : " + e.message); }
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+      <PageHeader title="Nommer les documents" sub="Communiqués et fiches de synthèse · Le nom de l'opération est lu dans le document, dont le contenu ne change pas"/>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 36px 36px",display:"flex",flexDirection:"column",gap:16}}>
+        <Card>
+          <div role="button" tabIndex={0} aria-label="Déposer les documents à nommer"
+            onClick={() => ref.current.click()}
+            onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ref.current.click(); } }}
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => { e.preventDefault(); deposer(e.dataTransfer.files); }}
+            style={{border:`1.5px dashed ${C.border2}`,background:C.cream,borderRadius:8,padding:"24px 16px",textAlign:"center",cursor:"pointer"}}>
+            <div style={{display:"flex",justifyContent:"center",color:C.navy,marginBottom:8}}>{occupe ? <Spinner/> : <Icon n="etiquette" size={30} stroke={1.5}/>}</div>
+            <div style={{fontSize:14.5,fontWeight:500,color:C.text}}>{docs.length ? "Ajouter d'autres documents" : "Déposer tous les documents ici ou cliquer pour les choisir"}</div>
+            <div style={{fontSize:12.5,color:C.text2,marginTop:4}}>Word (.docx), en français ou en arabe · les fichiers restent sur votre ordinateur</div>
+          </div>
+          <input ref={ref} type="file" multiple accept=".docx,.doc" style={{display:"none"}} onChange={e => { deposer(e.target.files); e.target.value = ""; }}/>
+        </Card>
+
+        {refus.length > 0 && (
+          <div role="alert" style={{padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize:13.5,color:C.red}}>
+            {refus.map((r, i) => <div key={i}><strong>{r.nom}</strong> : {r.message}</div>)}
+          </div>
+        )}
+        {erreur && <div role="alert" style={{padding:"11px 16px",background:C.redLight,border:`1px solid ${C.redLine}`,borderRadius:8,fontSize:13.5,color:C.red}}>{erreur}</div>}
+
+        {lignes.length > 0 && (<>
+          <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:12}}>
+            <div style={{fontSize:14,color:aCompleter ? C.amber : C.text2}}>
+              {aCompleter ? `${aCompleter} document${aCompleter > 1 ? "s" : ""} à compléter : choisissez le type et écrivez l'opération, sinon le nom reçu est gardé.` : "Vérifiez les noms, corrigez-les si besoin, puis téléchargez."}
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10}}>
+              <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13.5,color:C.text}}>Date dans le nom
+                <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{...champNom,width:"auto"}}/>
+              </label>
+              <button type="button" onClick={() => { setDocs([]); setRefus([]); }} style={{...btnSecondaire,minHeight:46}}>Vider la liste</button>
+              <button type="button" onClick={telecharger} style={{minHeight:46,padding:"0 20px",border:"none",borderRadius:8,background:C.gold,color:C.text,fontSize:15,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
+                <Icon n="telecharger" size={18}/>{lignes.length > 1 ? `Télécharger les ${lignes.length} documents (ZIP)` : "Télécharger le document"}
+              </button>
+            </div>
+          </div>
+          {lignes.map(l => (
+            <Card key={l.id} style={l.renomme ? undefined : {border:`1px solid ${C.amberLine}`}}>
+              <div style={{display:"flex",alignItems:"flex-start",gap:12}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12.5,color:C.text2,wordBreak:"break-word"}}>Reçu : {l.recu}</div>
+                  <div style={{fontSize:15.5,fontWeight:600,color:l.renomme ? C.navy : C.amber,wordBreak:"break-word",margin:"2px 0 12px"}}>{l.nom}</div>
+                </div>
+                <button type="button" aria-label={`Télécharger ${l.nom}`} title="Télécharger ce document" onClick={() => telechargerBlob(new Blob([l.octets], { type: mime }), l.nom)} style={{...btnIcone(false,"ok"),color:C.navy}}><Icon n="telecharger"/></button>
+                <button type="button" aria-label={`Retirer ${l.recu}`} title="Retirer de la liste" onClick={() => setDocs(p => p.filter(d => d.id !== l.id))} style={btnIcone(false,"non")}><Icon n="non"/></button>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"minmax(150px,210px) minmax(0,1fr)",gap:10}}>
+                <select aria-label={`Type de ${l.recu}`} value={l.type} onChange={e => changerType(l, e.target.value)} style={champNom}>
+                  <option value="">Type à choisir</option>
+                  {Object.entries(TYPES_NOM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <input type="text" dir="auto" aria-label={`Opération de ${l.recu}`} placeholder="Acquéreur & Cible" value={l.operation} onChange={e => maj(l.id, { saisie: e.target.value })} style={champNom}/>
+              </div>
+            </Card>
+          ))}
+        </>)}
       </div>
     </div>
   );
@@ -2448,6 +2587,7 @@ export default function App() {
           {page==="rapports"      && <CorrectionPage variant="rapport" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="fiches"        && <CorrectionPage key="fiche" variant="fiche" consignes={consignes} history={history} setHistory={setHistory}/>}
           {page==="bilingue"      && <EnvoiGroupePage consignes={consignes} history={history} setHistory={setHistory}/>}
+          {page==="nommage"       && <NommagePage/>}
           {page==="comparaison"   && <ComparaisonPage consignes={consignes}/>}
           {page==="historique"    && <HistoriquePage history={history}/>}
           {page==="dashboard"     && <DashboardPage history={history}/>}
