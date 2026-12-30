@@ -3,7 +3,7 @@ import { nextThursday, computeDeadline, isThursday, formatLongFR, toISO, addDays
 import { holidayOn } from "../lib/feries.js";
 import { DELAI_AUDITION_LEGAL, DELAI_REPONSE_MIN } from "../lib/lettres.js";
 import { decodeXml, sniffFileKind, lireWord } from "./lectureWord.js";
-import { TYPES_NOM, typeDuDocument, operationDe, nomDocument, nomSur, nomUnique } from "./nommage.js";
+import { TYPES_NOM, typeDuDocument, partiesDe, groupesDe, operationDesParties, operationDe, nomDocument, nomSur, nomUnique } from "./nommage.js";
 
 // Prochain jour ouvré (aujourd'hui compris) : ni samedi, ni dimanche, ni jour férié.
 const nextWorkingDay = () => {
@@ -33,7 +33,7 @@ import { surligner } from "./surlignage.js";
 import { detecterNoms, construireTable, pseudonymiser, restaurer, restaurerCorrection, restaurerObservation } from "./pseudonyme.js";
 import { verifierFichierFinal } from "./integrite.js";
 import { controleRenvois } from "./renvois.js";
-import { NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
+import { jourLocal, NOUVEAUTES, nouveautesAAfficher, marquerVues, enAvant } from "./nouveautes.js";
 import { signaler } from "./usage.js";
 
 // ── PALETTE ──
@@ -470,12 +470,12 @@ function CorrectionPage({consignes, history, setHistory, variant, embedded}) {
   const tablePseudo = useMemo(() => (pseudoOn && texteRapport ? construireTable(texteRapport, noms, ajoutsNoms.split("\n").map(x => x.trim()).filter(Boolean)) : null), [pseudoOn, texteRapport, noms, ajoutsNoms]);
   const fileRef = useRef();
   // Communiqués et fiches : le Word téléchargé porte le nom de l'opération, modifiable, au lieu de
-  // celui du fichier reçu (« CPFR.docx »). Dans l'envoi groupé, la version arabe reprend les noms du
-  // communiqué français quand les siens sont écrits en arabe.
+  // celui du fichier reçu (« CPFR.docx »), suivi de la date du jour. Dans l'envoi groupé, tous les
+  // documents reprennent l'opération lue dans le communiqué français.
   const operationFr = (embedded && embedded.operationFr) || "";
   const nomPropose = useMemo(() => {
     const lue = fileContent && TYPES_NOM[docType] ? operationDe(fileContent, docType) : "";
-    return nomDocument(docType, operationFr && (!lue || /[\u0621-\u064A]/.test(lue)) ? operationFr : lue);
+    return nomDocument(docType, operationFr || lue, jourLocal(new Date()));
   }, [fileContent, docType, operationFr]);
   const nomOrigine = nomSur((fileName || "document").replace(/\.docx$/i, ""));
   const [nomSaisi, setNomSaisi] = useState(null); // null : nom proposé
@@ -2138,7 +2138,7 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
         </div>
         <div style={{display:tab==="fiche"?"block":"none"}}>
           <CorrectionPage variant="fiche" consignes={consignes} history={history} setHistory={setHistory}
-            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche }}/>
+            embedded={{ file: files.fiche, docType: "fiche", runId: runs.fiche, onStatus: setStFiche, dl: dl.fiche, operationFr }}/>
         </div>
         <div style={{display:tab==="cmp"?"block":"none"}}>
           <ComparaisonPage consignes={consignes}
@@ -2152,7 +2152,8 @@ function EnvoiGroupePage({consignes, history, setHistory}) {
 // Nommer les documents : dépôt en vrac, nom tiré du contenu, téléchargement. Rien n'est envoyé :
 // les fichiers sont lus dans le navigateur et rendus à l'identique, seul leur nom change.
 function NommagePage() {
-  const [docs, setDocs] = useState([]); // { id, recu, octets, texte, type, operation }
+  const [docs, setDocs] = useState([]); // { id, recu, octets, texte, type, parties, saisie } ; saisie : opération écrite à la main, sinon null
+  const [date, setDate] = useState(() => jourLocal(new Date()));
   const [refus, setRefus] = useState([]);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -2166,20 +2167,21 @@ function NommagePage() {
     for (const f of fichiers) {
       try {
         const { octets, texte } = await lireWord(f), type = typeDuDocument(texte) || "";
-        lus.push({ id: ++compteur.current, recu: f.name, octets, texte, type, operation: operationDe(texte, type) });
+        lus.push({ id: ++compteur.current, recu: f.name, octets, texte, type, parties: partiesDe(texte, type), saisie: null });
       } catch (e) { refuses.push({ nom: f.name, message: e.message }); }
     }
     setDocs(p => [...p, ...lus]); setRefus(refuses); setOccupe(false);
   };
   const maj = (id, x) => setDocs(p => p.map(d => (d.id === id ? { ...d, ...x } : d)));
-  // Type changé à la main : les noms sont relus, sauf si l'opération a déjà été écrite.
-  const changerType = (d, type) => maj(d.id, { type, operation: d.operation || operationDe(d.texte, type) });
+  const changerType = (d, type) => maj(d.id, { type, parties: partiesDe(d.texte, type) });
 
   // Sans type ou sans opération, le document garde le nom reçu.
-  const pris = new Set();
+  // Les groupes lus dans un communiqué servent aux autres documents des mêmes sociétés.
+  const pris = new Set(), groupes = groupesDe(docs.map(d => d.parties));
   const lignes = docs.map(d => {
-    const nouveau = nomDocument(d.type, d.operation);
-    return { ...d, renomme: !!nouveau, nom: nomUnique(nouveau || nomSur(d.recu.replace(/\.docx$/i, "")) || "document", pris) + ".docx" };
+    const operation = d.saisie === null ? operationDesParties(d.parties, groupes) : d.saisie;
+    const nouveau = nomDocument(d.type, operation, date);
+    return { ...d, operation, renomme: !!nouveau, nom: nomUnique(nouveau || nomSur(d.recu.replace(/\.docx$/i, "")) || "document", pris) + ".docx" };
   });
   const aCompleter = lignes.filter(l => !l.renomme).length;
   const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -2223,7 +2225,10 @@ function NommagePage() {
             <div style={{fontSize:14,color:aCompleter ? C.amber : C.text2}}>
               {aCompleter ? `${aCompleter} document${aCompleter > 1 ? "s" : ""} à compléter : choisissez le type et écrivez l'opération, sinon le nom reçu est gardé.` : "Vérifiez les noms, corrigez-les si besoin, puis téléchargez."}
             </div>
-            <div style={{display:"flex",gap:10}}>
+            <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10}}>
+              <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13.5,color:C.text}}>Date dans le nom
+                <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{...champNom,width:"auto"}}/>
+              </label>
               <button type="button" onClick={() => { setDocs([]); setRefus([]); }} style={{...btnSecondaire,minHeight:46}}>Vider la liste</button>
               <button type="button" onClick={telecharger} style={{minHeight:46,padding:"0 20px",border:"none",borderRadius:8,background:C.gold,color:C.text,fontSize:15,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
                 <Icon n="telecharger" size={18}/>{lignes.length > 1 ? `Télécharger les ${lignes.length} documents (ZIP)` : "Télécharger le document"}
@@ -2245,7 +2250,7 @@ function NommagePage() {
                   <option value="">Type à choisir</option>
                   {Object.entries(TYPES_NOM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
-                <input type="text" dir="auto" aria-label={`Opération de ${l.recu}`} placeholder="Acquéreur - Cible" value={l.operation} onChange={e => maj(l.id, { operation: e.target.value })} style={champNom}/>
+                <input type="text" dir="auto" aria-label={`Opération de ${l.recu}`} placeholder="Acquéreur & Cible" value={l.operation} onChange={e => maj(l.id, { saisie: e.target.value })} style={champNom}/>
               </div>
             </Card>
           ))}
